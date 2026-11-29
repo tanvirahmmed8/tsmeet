@@ -2212,7 +2212,7 @@ export default function RoomPage() {
           </div>
         ) : null}
 
-        <div className="mx-auto flex w-full max-w-7xl flex-nowrap items-center justify-between gap-1 overflow-visible sm:justify-center sm:gap-2">
+        <div className="mx-auto flex min-w-0 w-full max-w-7xl flex-nowrap items-center justify-between gap-1 overflow-x-auto overflow-y-visible sm:justify-center sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex shrink-0 items-center gap-1">
             <Button
             onClick={() => {
@@ -2356,11 +2356,11 @@ export default function RoomPage() {
                   Mirror my video: {mirrorSelfView ? 'On' : 'Off'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setIsLowDataMode(!isLowDataMode)}><Signal className="h-4 w-4" /> Low data mode: {isLowDataMode ? 'On' : 'Off'}</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onSelect={() => { setVideoSettingsOpen(false); setAudioSettingsOpen(true); }}><Mic className="h-4 w-4" /> Audio settings</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onSelect={() => { setAudioSettingsOpen(false); setVideoSettingsOpen(true); }}><VideoIcon className="h-4 w-4" /> Video options</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onSelect={isHandRaised ? lowerHand : raiseHand}><Hand className="h-4 w-4" /> {isHandRaised ? 'Lower hand' : 'Raise hand'}</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onSelect={() => setActiveSidebarTab('chat')}><MessageSquare className="h-4 w-4" /> Open chat {unreadChatCount > 0 ? `(${unreadChatCount > 99 ? '99+' : unreadChatCount} unread)` : ''}</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Participants ({participantCount})</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => { setVideoSettingsOpen(false); setAudioSettingsOpen(true); }}><Mic className="h-4 w-4" /> Audio settings</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => { setAudioSettingsOpen(false); setVideoSettingsOpen(true); }}><VideoIcon className="h-4 w-4" /> Video options</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={isHandRaised ? lowerHand : raiseHand}><Hand className="h-4 w-4" /> {isHandRaised ? 'Lower hand' : 'Raise hand'}</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('chat')}><MessageSquare className="h-4 w-4" /> Open chat {unreadChatCount > 0 ? `(${unreadChatCount > 99 ? '99+' : unreadChatCount} unread)` : ''}</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Participants ({participantCount})</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void toggleFullscreen()}>
                   {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                   {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -2389,20 +2389,20 @@ export default function RoomPage() {
                 </DropdownMenuItem>
                 {isModerator ? (
                   <>
-                    <DropdownMenuSeparator className="sm:hidden" />
-                    <DropdownMenuLabel className="sm:hidden">{isHost ? 'Host and recording' : 'Moderator controls'}</DropdownMenuLabel>
-                    <DropdownMenuItem className="sm:hidden" onSelect={() => hostMuteAll()}><MicOff className="h-4 w-4" /> Mute everyone</DropdownMenuItem>
-                    <DropdownMenuItem className="sm:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Manage participants</DropdownMenuItem>
+                    <DropdownMenuSeparator className="lg:hidden" />
+                    <DropdownMenuLabel className="lg:hidden">{isHost ? 'Host and recording' : 'Moderator controls'}</DropdownMenuLabel>
+                    <DropdownMenuItem className="lg:hidden" onSelect={() => hostMuteAll()}><MicOff className="h-4 w-4" /> Mute everyone</DropdownMenuItem>
+                    <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Manage participants</DropdownMenuItem>
                     {isHost ? (
                       <>
-                        <DropdownMenuItem className="sm:hidden" onSelect={() => setMeetingLocked(!isMeetingLocked)}>
+                        <DropdownMenuItem className="lg:hidden" onSelect={() => setMeetingLocked(!isMeetingLocked)}>
                           {isMeetingLocked ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
                           {isMeetingLocked ? 'Unlock meeting' : 'Lock meeting'}
                         </DropdownMenuItem>
-                        {(recordingStatus === 'idle' || recordingStatus === 'failed') ? <DropdownMenuItem className="sm:hidden" onSelect={startRecording}><Circle className="h-4 w-4 text-red-500" /> Start recording</DropdownMenuItem> : null}
-                        {recordingStatus === 'recording' ? <DropdownMenuItem className="sm:hidden" onSelect={pauseRecording}><Pause className="h-4 w-4" /> Pause recording</DropdownMenuItem> : null}
-                        {recordingStatus === 'paused' ? <DropdownMenuItem className="sm:hidden" onSelect={resumeRecording}><Play className="h-4 w-4" /> Resume recording</DropdownMenuItem> : null}
-                        {['awaiting_recorder', 'recording', 'paused'].includes(recordingStatus) ? <DropdownMenuItem className="sm:hidden" onSelect={stopRecording}><Square className="h-4 w-4" /> Stop recording</DropdownMenuItem> : null}
+                        {(recordingStatus === 'idle' || recordingStatus === 'failed') ? <DropdownMenuItem className="lg:hidden" onSelect={startRecording}><Circle className="h-4 w-4 text-red-500" /> Start recording</DropdownMenuItem> : null}
+                        {recordingStatus === 'recording' ? <DropdownMenuItem className="lg:hidden" onSelect={pauseRecording}><Pause className="h-4 w-4" /> Pause recording</DropdownMenuItem> : null}
+                        {recordingStatus === 'paused' ? <DropdownMenuItem className="lg:hidden" onSelect={resumeRecording}><Play className="h-4 w-4" /> Resume recording</DropdownMenuItem> : null}
+                        {['awaiting_recorder', 'recording', 'paused'].includes(recordingStatus) ? <DropdownMenuItem className="lg:hidden" onSelect={stopRecording}><Square className="h-4 w-4" /> Stop recording</DropdownMenuItem> : null}
                       </>
                     ) : null}
                   </>
@@ -2417,7 +2417,7 @@ export default function RoomPage() {
             <div className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="lg" variant="outline" className="hidden h-11 rounded-full border-0 bg-white/10 px-3 text-white/80 hover:bg-white/20 hover:text-white sm:flex" title="Host controls">
+                  <Button size="lg" variant="outline" className="hidden h-11 rounded-full border-0 bg-white/10 px-3 text-white/80 hover:bg-white/20 hover:text-white lg:flex" title="Host controls">
                     <Shield className="h-5 w-5" /><span className="ml-2 hidden lg:inline">{isHost ? 'Host' : 'Moderator'}</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -2436,7 +2436,7 @@ export default function RoomPage() {
 
                {isHost ? <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="lg" variant="outline" className={recordingStatus === 'recording' ? 'hidden h-11 rounded-full border-red-500/30 bg-red-500/10 px-3 text-red-200 hover:bg-red-500/20 sm:flex' : 'hidden h-11 rounded-full border-0 bg-white/10 px-3 text-white/80 hover:bg-white/20 hover:text-white sm:flex'} title="Recording controls">
+                  <Button size="lg" variant="outline" className={recordingStatus === 'recording' ? 'hidden h-11 rounded-full border-red-500/30 bg-red-500/10 px-3 text-red-200 hover:bg-red-500/20 lg:flex' : 'hidden h-11 rounded-full border-0 bg-white/10 px-3 text-white/80 hover:bg-white/20 hover:text-white lg:flex'} title="Recording controls">
                     <Circle className={`h-4 w-4 ${recordingStatus === 'recording' ? 'fill-red-500 text-red-500' : 'text-red-400'}`} />
                     <span className="ml-2 hidden lg:inline">{recordingStatus === 'recording' ? 'Recording' : 'Record'}</span>
                   </Button>
