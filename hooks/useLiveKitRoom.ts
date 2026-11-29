@@ -71,7 +71,13 @@ interface RaisedHand {
   userData?: { name?: string };
 }
 
-function mediaStreamForParticipant(participant: Participant, screenShare = false) {
+type ParticipantStreamCache = Map<string, { media: MediaStream; screen: MediaStream }>;
+
+function mediaStreamForParticipant(
+  participant: Participant,
+  cache: ParticipantStreamCache,
+  screenShare = false,
+) {
   const tracks = Array.from(participant.trackPublications.values())
     .filter((publication) =>
       !publication.isMuted && (
@@ -82,7 +88,21 @@ function mediaStreamForParticipant(participant: Participant, screenShare = false
     )
     .map((publication) => publication.track?.mediaStreamTrack)
     .filter((track): track is MediaStreamTrack => Boolean(track));
-  return tracks.length > 0 ? new MediaStream(tracks) : undefined;
+  const key = participant.identity || participant.sid;
+  const entry = cache.get(key) || { media: new MediaStream(), screen: new MediaStream() };
+  cache.set(key, entry);
+  const stream = screenShare ? entry.screen : entry.media;
+
+  // Keep the MediaStream identity stable. Replacing srcObject on every
+  // publication event causes visible flicker and resets the media element's
+  // playback clock, especially when microphone state changes.
+  stream.getTracks().forEach((track) => {
+    if (!tracks.includes(track)) stream.removeTrack(track);
+  });
+  tracks.forEach((track) => {
+    if (!stream.getTracks().includes(track)) stream.addTrack(track);
+  });
+  return stream.getTracks().length > 0 ? stream : undefined;
 }
 
 function identityUserId(identity: string) {
@@ -115,6 +135,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const connectingRef = useRef(false);
   const inboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
   const outboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
+  const participantStreamCacheRef = useRef<ParticipantStreamCache>(new Map());
   const networkAdaptationRef = useRef<NetworkAdaptationState>({ tier: 'excellent', candidateTier: null, candidateSamples: 0, healthySamples: 0 });
   const uplinkAdaptationRef = useRef<NetworkAdaptationState>({ tier: 'excellent', candidateTier: null, candidateSamples: 0, healthySamples: 0 });
 
@@ -181,8 +202,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     const microphone = local.getTrackPublication(Track.Source.Microphone)?.track;
     setIsMicOn(Boolean(local.isMicrophoneEnabled && microphone?.mediaStreamTrack.readyState === 'live'));
     setIsCameraOn(local.isCameraEnabled);
-    setLocalStream(mediaStreamForParticipant(local) || new MediaStream());
-    setLocalScreenStream(mediaStreamForParticipant(local, true) || null);
+    setLocalStream(mediaStreamForParticipant(local, participantStreamCacheRef.current) || new MediaStream());
+    setLocalScreenStream(mediaStreamForParticipant(local, participantStreamCacheRef.current, true) || null);
   }, []);
 
   const syncRemoteParticipants = useCallback(() => {
@@ -197,8 +218,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
         peerId: member.peerId,
         userId: member.userId,
         userData: { name: member.name },
-        stream: participant ? mediaStreamForParticipant(participant) : undefined,
-        screenStream: participant ? mediaStreamForParticipant(participant, true) : undefined,
+        stream: participant ? mediaStreamForParticipant(participant, participantStreamCacheRef.current) : undefined,
+        screenStream: participant ? mediaStreamForParticipant(participant, participantStreamCacheRef.current, true) : undefined,
         connected: Boolean(participant),
       };
     }));
@@ -619,6 +640,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     setLocalStream(null);
     setLocalScreenStream(null);
     setPeers([]);
+    participantStreamCacheRef.current.clear();
     signalingParticipantsRef.current.clear();
     hasSignalingSnapshotRef.current = false;
     setIsCameraOn(false);

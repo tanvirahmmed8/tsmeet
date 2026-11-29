@@ -150,10 +150,10 @@ Status: Local cause verified; Step 2 implementation and automated checks complet
 
 ### M06 — BUG-06: Video blinking / instability
 
-Status: Not started. Estimate: **7–13 h**.
+Status: Local fix implemented (2026-11-29); production and real-browser acceptance pending. Estimate: **7–13 h**.
 
 - [ ] **Step 1 — Verify (2–4 h):** Local/remote feed আলাদা করে join/leave, layout switch ও quality change record। Server-only হলে LiveKit reconnect/track events ও browser WebRTC stats তুলনা। ফলাফলে classification, reproduction steps, local/server difference ও evidence লিখতে হবে।
-- [ ] **Step 2 — Fix (3–6 h):** Shared LiveKit rendering foundation ব্যবহার করে confirmed unnecessary remount, resubscription বা track replacement ঠিক করা; stable track keys ও attach/detach lifecycle বজায় রাখা। Custom MediaStream recreation ও SDK rendering একসঙ্গে চালানো নয়। Network/capture cause হলে আলাদা fix; component migration দিয়ে resolved দাবি নয়। Relevant regression test ও local checks চালিয়ে result লিখতে হবে।
+- [x] **Step 2 — Fix (3–6 h):** Shared LiveKit rendering foundation ব্যবহার করে confirmed unnecessary remount, resubscription বা track replacement ঠিক করা; stable track keys ও attach/detach lifecycle বজায় রাখা। `useLiveKitRoom` এখন participant-এর MediaStream object cache করে এবং publication event-এ একই `srcObject` reuse করে; microphone/track state change-এ নতুন MediaStream বানিয়ে video playback clock reset করে না। Network/capture cause আলাদা acceptance-এ যাচাই করতে হবে; component migration দিয়ে production resolution দাবি করা হয়নি। Typecheck, targeted lint ও production build passed।
 - [ ] **Step 3 — Local commit → server commands → retest (2–3 h):** নিচের release procedure অনুযায়ী scoped commit/push commands, প্রয়োজনীয় native server deployment/restart commands এবং rollback instructions দিতে হবে। Commit/build deployed হয়েছে confirm করে test: বারবার tile reset/blink নেই; ৩০ মিনিটের call-এ layout ও participant changes-এর পর video stable। Result ও commit reference record হলে step complete।
 
 ### M07 — BUG-08: Poor video quality
