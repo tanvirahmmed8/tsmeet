@@ -2214,32 +2214,33 @@ export default function RoomPage() {
 
         <div className="mx-auto flex min-w-0 w-full max-w-7xl flex-nowrap items-center justify-between gap-1 overflow-x-auto overflow-y-visible sm:justify-center sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex shrink-0 items-center gap-1">
-            <Button
-            onClick={() => {
-              setVideoSettingsOpen(false);
-              setAudioSettingsOpen((current) => !current);
-            }}
-            size="lg"
-            variant="outline"
-            className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
-            title={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
-            aria-label={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
-            aria-expanded={audioSettingsOpen}
-          >
-            {audioSettingsOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-          </Button>
-
-          <Button
+            <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
+              <Button
             onClick={toggleMicrophone}
             size="lg"
             variant={isMicOn ? 'default' : 'destructive'}
-            className={isMicOn ? 'h-11 w-11 rounded-full bg-white/10 px-0 text-white hover:bg-white/20' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
+            className={isMicOn ? 'h-11 w-11 rounded-full bg-transparent px-0 text-white hover:bg-white/10' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
             disabled={isMutedByHost}
             aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
             title={selectedMicrophoneLabel}
-          >
-            {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
-          </Button>
+              >
+                {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+              </Button>
+              <Button
+                onClick={() => {
+                  setVideoSettingsOpen(false);
+                  setAudioSettingsOpen((current) => !current);
+                }}
+                size="lg"
+                variant="outline"
+                className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
+                title={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
+                aria-label={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
+                aria-expanded={audioSettingsOpen}
+              >
+                {audioSettingsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              </Button>
+            </div>
 
         {isMutedByHost ? (
           <Button
@@ -2253,29 +2254,32 @@ export default function RoomPage() {
           </Button>
         ) : null}
 
-          <Button
-            onClick={() => {
-              setAudioSettingsOpen(false);
-              setVideoSettingsOpen((current) => !current);
-            }}
-            size="lg"
-            variant="outline"
-            className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
-            title={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
-          >
-            {videoSettingsOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-          </Button>
-
-          <Button
-          onClick={toggleCamera}
-          size="lg"
-          variant={isCameraOn ? 'default' : 'destructive'}
-          className={isCameraOn ? 'h-11 w-11 rounded-full bg-white/10 px-0 text-white hover:bg-white/20' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
-          aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
-          title={selectedCameraLabel}
-        >
-          {isCameraOn ? <VideoIcon className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
-        </Button>
+            <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
+              <Button
+                onClick={toggleCamera}
+                size="lg"
+                variant={isCameraOn ? 'default' : 'destructive'}
+                className={isCameraOn ? 'h-11 w-11 rounded-full bg-transparent px-0 text-white hover:bg-white/10' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
+                aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
+                title={selectedCameraLabel}
+              >
+                {isCameraOn ? <VideoIcon className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
+              </Button>
+              <Button
+                onClick={() => {
+                  setAudioSettingsOpen(false);
+                  setVideoSettingsOpen((current) => !current);
+                }}
+                size="lg"
+                variant="outline"
+                className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
+                title={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
+                aria-label={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
+                aria-expanded={videoSettingsOpen}
+              >
+                {videoSettingsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              </Button>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2">
@@ -2300,7 +2304,7 @@ export default function RoomPage() {
                 title="Share screen or window"
               >
                 <Share2 className="h-5 w-5" />
-                <span className="ml-2 hidden sm:inline">Share screen</span>
+                <span className="ml-2 hidden sm:inline">Share</span>
               </Button>
             )}
 
