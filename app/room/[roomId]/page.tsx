@@ -610,6 +610,8 @@ export default function RoomPage() {
     ? localStream
     : pinnedPeer?.screenStream ?? pinnedPeer?.stream ?? null;
   const participantCount = peers.length + 1;
+  const singleParticipantStage = !hostSpotlightActive && !activePinnedId && participantCount === 1 && !hideSelf;
+  const stageVisible = Boolean(activePinnedId) || singleParticipantStage;
   const normalizedParticipantSearch = participantSearch.trim().toLowerCase();
   const filteredPeers = (normalizedParticipantSearch
     ? peers.filter((peer) => (peer.userData?.name || 'Participant').toLowerCase().includes(normalizedParticipantSearch))
@@ -1497,7 +1499,7 @@ export default function RoomPage() {
 
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Main Video Area */}
-        <div className={`relative flex min-h-0 flex-1 items-stretch justify-start gap-3 overflow-hidden p-3 sm:p-4 ${activePinnedId && effectiveLayoutMode === 'sidebar' ? 'flex-row' : 'flex-col'}`}>
+        <div className={`relative flex min-h-0 flex-1 items-stretch justify-start gap-3 overflow-hidden ${singleParticipantStage ? 'p-0' : 'p-3 sm:p-4'} ${activePinnedId && effectiveLayoutMode === 'sidebar' ? 'flex-row' : 'flex-col'}`}>
             {joinStatus !== 'approved' && !needsName && (
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-xl">
                 <div className="max-w-4xl w-full flex flex-col md:flex-row gap-8 items-center justify-center p-8">
@@ -1600,15 +1602,15 @@ export default function RoomPage() {
             )}
           {/* Stage (Pinned) */}
           <div
-            className={activePinnedId ? (isFullscreen ? 'h-full w-full min-h-0' : effectiveLayoutMode === 'sidebar' ? 'flex min-h-0 min-w-0 flex-1' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1') : 'hidden'}
+            className={stageVisible ? (isFullscreen || singleParticipantStage ? 'h-full w-full min-h-0' : effectiveLayoutMode === 'sidebar' ? 'flex min-h-0 min-w-0 flex-1' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1') : 'hidden'}
           >
             <Card
               className={
-                `w-full ${
-                  isFullscreen
+                `${singleParticipantStage ? 'h-full w-full' : 'w-full'} ${
+                  isFullscreen || singleParticipantStage
                     ? 'h-full'
                     : 'h-full min-h-[320px]'
-                } relative overflow-hidden rounded-[28px] border border-white/10 bg-[#08101b] shadow-[0_30px_80px_-36px_rgba(0,0,0,0.9)]`
+                } relative overflow-hidden ${singleParticipantStage ? 'rounded-none border-0 bg-black shadow-none' : 'rounded-[28px] border border-white/10 bg-[#08101b] shadow-[0_30px_80px_-36px_rgba(0,0,0,0.9)]'}`
               }
             >
               {stageSelection === 'local' ? (
@@ -1729,14 +1731,14 @@ export default function RoomPage() {
             </div>
           </div>
 
-          {effectiveLayoutMode !== 'spotlight' ? (
+          {!singleParticipantStage && effectiveLayoutMode !== 'spotlight' ? (
           <div className={activePinnedId && effectiveLayoutMode === 'sidebar'
             ? 'min-h-0 w-[min(22rem,28vw)] shrink-0'
             : 'mx-auto w-full max-w-[1600px] flex min-h-0 flex-1 items-center'}>
             <div className={activePinnedId
               ? `pointer-events-auto flex w-full max-w-full gap-3 rounded-2xl border border-white/10 bg-slate-950/75 p-2 shadow-2xl backdrop-blur-xl ${effectiveLayoutMode === 'sidebar' ? 'h-full flex-col overflow-y-auto' : 'overflow-x-auto pb-2'}`
               : `grid w-full content-center gap-3 ${participantCount <= 1 ? 'grid-cols-1' : participantCount <= 4 ? 'grid-cols-1 sm:grid-cols-2' : participantCount <= 9 ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4'}`}>
-              {!hideSelf && (
+              {!hideSelf && !singleParticipantStage && (
                 <Card
                     className={`relative mx-auto aspect-video cursor-pointer overflow-hidden rounded-2xl border bg-[#101820] shadow-none transition ${activeSpeakerId === 'local' ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'} ${activePinnedId ? (effectiveLayoutMode === 'sidebar' ? 'w-full shrink-0' : 'w-52 shrink-0') : participantCount === 1 ? 'w-full max-w-5xl' : 'w-full'}`}
                   onClick={hostSpotlightActive ? undefined : pinLocal}

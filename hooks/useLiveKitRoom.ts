@@ -708,11 +708,13 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       } satisfies HostSpotlight;
       hostSpotlightRef.current = nextSpotlight;
       setHostSpotlight(nextSpotlight);
+      applySubscriptionPolicy();
     });
     socket.on('host-spotlight-cleared', (data) => {
       if (!data?.roomId || data.roomId === roomId) {
         hostSpotlightRef.current = null;
         setHostSpotlight(null);
+        applySubscriptionPolicy();
       }
     });
     socket.on('unmute-request', (request: UnmuteRequest) => setUnmuteRequests((items) =>
@@ -761,7 +763,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       setHostSpotlight(null);
       disconnectMedia();
     };
-  }, [bindMeetingSignals, config.enabled, config.signalingServer, disconnectMedia, receiveMessage, roomId, saveMediaPreferences, syncLocalStream, syncRemoteParticipants, userId]);
+  }, [applySubscriptionPolicy, bindMeetingSignals, config.enabled, config.signalingServer, disconnectMedia, receiveMessage, roomId, saveMediaPreferences, syncLocalStream, syncRemoteParticipants, userId]);
 
   const emit = useCallback((event: string, payload: object) => socketRef.current?.emit(event, payload), []);
   const requestJoin = useCallback((payload: { userName: string; isHost: boolean; roomPassword?: string; userData?: any }) => {
