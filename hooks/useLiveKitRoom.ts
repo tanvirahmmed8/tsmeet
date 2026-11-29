@@ -133,6 +133,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const mediaPreferencesRef = useRef<MeetingMediaPreferences | null>(null);
   const hostSpotlightRef = useRef<HostSpotlight | null>(null);
   const connectingRef = useRef(false);
+  const applySubscriptionPolicyRef = useRef<() => void>(() => undefined);
   const inboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
   const outboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
   const participantStreamCacheRef = useRef<ParticipantStreamCache>(new Map());
@@ -285,6 +286,10 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       });
     });
   }, [automaticNetworkTier, config.activeSpeakerId, config.pinnedParticipantId, manualLowDataMode]);
+
+  useEffect(() => {
+    applySubscriptionPolicyRef.current = applySubscriptionPolicy;
+  }, [applySubscriptionPolicy]);
 
   const connectToLiveKit = useCallback(async () => {
     if (config.enabled === false) return;
@@ -730,13 +735,13 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       } satisfies HostSpotlight;
       hostSpotlightRef.current = nextSpotlight;
       setHostSpotlight(nextSpotlight);
-      applySubscriptionPolicy();
+      applySubscriptionPolicyRef.current();
     });
     socket.on('host-spotlight-cleared', (data) => {
       if (!data?.roomId || data.roomId === roomId) {
         hostSpotlightRef.current = null;
         setHostSpotlight(null);
-        applySubscriptionPolicy();
+        applySubscriptionPolicyRef.current();
       }
     });
     socket.on('unmute-request', (request: UnmuteRequest) => setUnmuteRequests((items) =>
@@ -787,7 +792,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       setHostSpotlight(null);
       disconnectMedia();
     };
-  }, [applySubscriptionPolicy, bindMeetingSignals, config.enabled, config.signalingServer, disconnectMedia, receiveMessage, roomId, saveMediaPreferences, syncLocalStream, syncRemoteParticipants, userId]);
+  }, [bindMeetingSignals, config.enabled, config.signalingServer, disconnectMedia, receiveMessage, roomId, saveMediaPreferences, syncLocalStream, syncRemoteParticipants, userId]);
 
   const emit = useCallback((event: string, payload: object) => socketRef.current?.emit(event, payload), []);
   const requestJoin = useCallback((payload: { userName: string; isHost: boolean; roomPassword?: string; userData?: any }) => {
