@@ -1994,7 +1994,7 @@ export default function RoomPage() {
       ) : null}
 
       {/* Control Bar */}
-      <div className="relative shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
+      <div className="relative shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent"></div>
         {videoSettingsOpen ? (
           <div className="absolute bottom-[68px] left-1/2 z-50 flex w-[min(340px,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-white/10 bg-slate-950/98 p-3 shadow-2xl backdrop-blur-xl">
@@ -2221,7 +2221,7 @@ export default function RoomPage() {
             }}
             size="lg"
             variant="outline"
-            className="hidden h-10 w-8 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white sm:flex"
+            className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
             title={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
             aria-label={audioSettingsOpen ? 'Hide audio settings' : 'Show audio settings'}
             aria-expanded={audioSettingsOpen}
@@ -2235,6 +2235,7 @@ export default function RoomPage() {
             variant={isMicOn ? 'default' : 'destructive'}
             className={isMicOn ? 'h-11 w-11 rounded-full bg-white/10 px-0 text-white hover:bg-white/20' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
             disabled={isMutedByHost}
+            aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
             title={selectedMicrophoneLabel}
           >
             {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
@@ -2259,7 +2260,7 @@ export default function RoomPage() {
             }}
             size="lg"
             variant="outline"
-            className="hidden h-10 w-8 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white sm:flex"
+            className="hidden h-11 w-11 rounded-full border-0 bg-transparent px-0 text-white/65 hover:bg-white/10 hover:text-white lg:flex"
             title={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
           >
             {videoSettingsOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
@@ -2270,6 +2271,7 @@ export default function RoomPage() {
           size="lg"
           variant={isCameraOn ? 'default' : 'destructive'}
           className={isCameraOn ? 'h-11 w-11 rounded-full bg-white/10 px-0 text-white hover:bg-white/20' : 'h-11 w-11 rounded-full bg-red-600 px-0 hover:bg-red-500'}
+          aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
           title={selectedCameraLabel}
         >
           {isCameraOn ? <VideoIcon className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}

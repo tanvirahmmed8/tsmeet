@@ -6,7 +6,9 @@ Written against: commit unavailable
 
 - **Implemented locally:** responsive overflow-safe toolbar, `lg` priority breakpoint, and More-menu access for Host/Recording actions.
 - **Validated locally:** typecheck, targeted ESLint, meeting UI tests, and production build.
-- **Still required:** real-browser viewport acceptance at 375px, 768px, 900px, 1024px, 1280px, and fullscreen after deployment.
+- **Real-browser validation:** screenshots captured for 320, 375, 390, 640, 768, 900, 1024, 1280, 1440, 1920px and 844×390px landscape. Document/body horizontal overflow was `0` at every tested viewport.
+- **Fix applied locally:** settings chevrons now use 44×44px hit areas on `lg+` and remain accessible through More below `lg`; the toolbar includes bottom safe-area padding; microphone/camera buttons expose explicit stateful `aria-label` values.
+- **Not complete:** host/recording permission paths, participant panel, and browser fullscreen remain unverified in the guest-only test session; the viewport matrix must be rerun after deployment.
 
 ## Evidence chain
 
@@ -57,3 +59,10 @@ Use a responsive priority model in the existing single-row toolbar: microphone, 
 ## Design documentation
 
 - After acceptance and validation: record the responsive toolbar priority model in the meeting UI section of `docs/BUG_FIXING_MILESTONES.md`; do not mark the responsive issue complete until real-browser viewport checks pass.
+
+## Validation evidence and remaining plan
+
+- Screenshots: `design-plans/evidence/toolbar-320x568.png`, `toolbar-375x667.png`, `toolbar-390x844.png`, `toolbar-640x800.png`, `toolbar-768x650.png`, `toolbar-900x650.png`, `toolbar-1024x650.png`, `toolbar-1280x720.png`, `toolbar-1440x900.png`, `toolbar-1920x1080.png`, `toolbar-844x390.png`, and `chat-panel-768.png`.
+- Verified: no document/body horizontal overflow; mobile primary controls remain visible; More menu exposes audio/video settings, hand, chat, participants, layouts, fullscreen, and network status at 768px; the chat panel stays within the 768px viewport.
+- Remaining narrow implementation plan: rerun the complete authenticated host viewport matrix after deployment, including safe-area device/emulation, participant panel, fullscreen, recording consent, and leave/end-meeting actions.
+- Remaining acceptance: run an authenticated host session for direct Host/Recording controls, recording consent, leave/end-meeting actions, participant panel, and real browser fullscreen; repeat the viewport matrix on a device/emulation with a bottom safe area.
