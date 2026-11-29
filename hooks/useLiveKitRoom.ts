@@ -722,7 +722,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     socket.on('hand-raised', (hand: RaisedHand) => setRaisedHands((items) =>
       items.some((item) => item.socketId === hand.socketId) ? items : [...items, hand]));
     socket.on('hand-lowered', ({ socketId }) => setRaisedHands((items) => items.filter((item) => item.socketId !== socketId)));
-    socket.on('force-mute', async () => {
+    socket.on('force-mute', async (data) => {
+      if (data?.roomId && data.roomId !== roomId) return;
       hostMutedRef.current = true;
       microphoneWantedRef.current = false;
       saveMediaPreferences({ microphoneEnabled: false });
@@ -740,7 +741,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       setError('The host approved unmuting. Tap the microphone to turn it on.');
     });
     socket.on('unmute-denied', () => { setUnmuteRequested(false); setIsMutedByHost(true); });
-    socket.on('force-video-off', async () => {
+    socket.on('force-video-off', async (data) => {
+      if (data?.roomId && data.roomId !== roomId) return;
       await roomRef.current?.localParticipant.setCameraEnabled(false);
       cameraWantedRef.current = false;
       saveMediaPreferences({ cameraEnabled: false });
@@ -821,6 +823,10 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     microphoneBusyRef.current = true;
     const participant = roomRef.current?.state === ConnectionState.Connected ? roomRef.current.localParticipant : null;
     const microphone = participant?.getTrackPublication(Track.Source.Microphone)?.track;
+    // A microphone permission/publication operation must never turn off an
+    // already-active camera. Keep this invariant explicit for Safari and for
+    // production LiveKit reconnects where publication state can be refreshed.
+    const cameraWasEnabled = Boolean(participant?.isCameraEnabled && cameraWantedRef.current);
     const enabled = participant
       ? !(participant.isMicrophoneEnabled && microphone && microphone.mediaStreamTrack.readyState !== 'ended')
       : !microphoneWantedRef.current;
@@ -839,6 +845,9 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
           if (!isCurrentAndAllowed()) { await track.mute(); track.stop(); return; }
         } else previewAudioRef.current = track;
       } else { previewAudioRef.current?.stop(); previewAudioRef.current = null; }
+      if (participant && cameraWasEnabled && cameraWantedRef.current && !participant.isCameraEnabled && !cameraBusyRef.current) {
+        await participant.setCameraEnabled(true);
+      }
       if (!isCurrentAndAllowed()) return;
       microphoneWantedRef.current = enabled;
       saveMediaPreferences({ microphoneEnabled: enabled });

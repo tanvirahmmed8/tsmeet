@@ -39,6 +39,8 @@ server/.env
 server/.env.*
 !server/.env.example
 
+.agents/skills
+skills-lock.json
 # The root uses pnpm; the backend Docker image uses npm ci.
 package-lock.json
 !server/package-lock.json
