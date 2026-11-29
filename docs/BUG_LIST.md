@@ -46,7 +46,7 @@ Execution plan: [BUG_FIXING_MILESTONES.md](BUG_FIXING_MILESTONES.md) — প্�
 ## Meeting layout ও video — handwritten report
 
 - [ ] **BUG-05 — Gallery view / speaker view কাজ করে না**
-  - Local progress (2026-11-26): Gallery, spotlight and floating filmstrip layout options added; pinned participants no longer force thumbnails into the normal document flow. Production/device acceptance pending.
+  - Local progress (2026-11-26): Gallery, spotlight and Sidebar view layout options added; pinned participants no longer force thumbnails into the normal document flow. Production/device acceptance pending.
   - Report: gallery/speaker view হয় না।
   - Expected: সমর্থিত layout সঠিকভাবে render হবে এবং view পরিবর্তন করলে participant tiles update হবে।
   - Verify: ২ বা তার বেশি participant দিয়ে view selection ও active-speaker behaviour পরীক্ষা।
@@ -108,9 +108,10 @@ Execution plan: [BUG_FIXING_MILESTONES.md](BUG_FIXING_MILESTONES.md) — প্�
   - Known project context: virtual backgrounds implemented নয়; package থাকা feature implemented হওয়ার প্রমাণ নয়।
   - Next step: feature request হিসেবে scope নির্ধারণ; implementation হলে supported device/browser-এ background apply/remove পরীক্ষা।
 
-- [ ] **GAP-02 — Spotlight missing**
-  - Report: spotlight option নেই।
-  - Next step: host-controlled spotlight প্রয়োজন কি না এবং implementation আছে কি না যাচাই। Spotlight সবার view বদলায়; নিজের tile pin করা আলাদা behaviour।
+- [ ] **GAP-02 — Host-controlled spotlight missing**
+  - Report: shared spotlight option নেই।
+  - Current status: personal participant focus is implemented. Pinning a local or remote tile changes only the current user's view to Spotlight; Gallery and Sidebar view can be selected again. If the focused participant leaves, the layout safely returns to Gallery.
+  - Next step: implement host-controlled spotlight only if the product requires one participant's focus to be synchronized for every attendee. This is separate from personal participant focus.
 
 - [ ] **GAP-03 — Recording missing / unavailable**
   - Report: হাতে লেখা তালিকায় recording-ও missing বলা হয়েছে।

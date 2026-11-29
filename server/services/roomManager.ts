@@ -18,6 +18,12 @@ interface Room {
   hostSocketId?: string;
   hostUserId?: string;
   coHosts: Set<string>; // userIds of co-hosts
+  hostSpotlight?: {
+    participantSocketId: string;
+    participantUserId: string;
+    layout: 'spotlight' | 'sidebar';
+    hostUserId?: string;
+  };
   createdAt: Date;
 }
 
@@ -76,6 +82,38 @@ export class RoomManager {
     if (room) {
       room.coHosts.delete(userId);
     }
+  }
+
+  setHostSpotlight(roomId: string, participantSocketId: string, layout: 'spotlight' | 'sidebar', hostUserId?: string) {
+    const room = this.rooms.get(roomId);
+    const participant = room?.participants.get(participantSocketId);
+    if (!room || !participant || participant.hidden) return null;
+    room.hostSpotlight = {
+      participantSocketId,
+      participantUserId: participant.userId,
+      layout,
+      hostUserId,
+    };
+    return room.hostSpotlight;
+  }
+
+  clearHostSpotlight(roomId: string) {
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+    const changed = Boolean(room.hostSpotlight);
+    delete room.hostSpotlight;
+    return changed;
+  }
+
+  getHostSpotlight(roomId: string) {
+    return this.rooms.get(roomId)?.hostSpotlight || null;
+  }
+
+  clearHostSpotlightForParticipant(roomId: string, socketId: string) {
+    const room = this.rooms.get(roomId);
+    if (!room?.hostSpotlight || room.hostSpotlight.participantSocketId !== socketId) return false;
+    delete room.hostSpotlight;
+    return true;
   }
 
   getParticipant(roomId: string, socketId: string) {

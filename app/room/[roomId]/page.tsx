@@ -83,6 +83,7 @@ import {
   Search,
   MoreHorizontal,
   UserPlus,
+  PanelRight,
 } from 'lucide-react';
 
 interface Participant {
@@ -130,7 +131,8 @@ export default function RoomPage() {
   const [hideSelf, setHideSelf] = useState(false);
   const [mirrorSelfView, setMirrorSelfView] = useState(true);
   const [pinnedId, setPinnedId] = useState<string | null>(null); // 'local' | peerId | null
-  const [layoutMode, setLayoutMode] = useState<'gallery' | 'spotlight' | 'floating'>('gallery');
+  const [layoutMode, setLayoutMode] = useState<'gallery' | 'spotlight' | 'sidebar'>('gallery');
+  const [galleryPeerOrder, setGalleryPeerOrder] = useState<string[]>([]);
   const [activeSpeakerId, setActiveSpeakerId] = useState<string | null>(null);
     const [hostPanelCompact, setHostPanelCompact] = useState(false);
   const [hostPanelPosition, setHostPanelPosition] = useState({ x: 0, y: 0 });
@@ -176,6 +178,7 @@ export default function RoomPage() {
   const activeSpeakerLastSeenRef = useRef<number>(0);
   const hostPanelDraggingRef = useRef(false);
   const hostPanelDragOffsetRef = useRef({ x: 0, y: 0 });
+  const draggedGalleryPeerRef = useRef<string | null>(null);
 
   const [recordingStatus, setRecordingStatus] = useState<RecordingSessionStatus>('idle');
   const [recordingError, setRecordingError] = useState<string | null>(null);
@@ -216,6 +219,10 @@ export default function RoomPage() {
     setParticipantVideoQuality,
     removeParticipant,
     isMeetingLocked,
+    hostSpotlight,
+    setHostSpotlightForParticipant,
+    clearHostSpotlight,
+    setHostLayout,
     setMeetingLocked,
     requestJoin,
     approveJoin,
@@ -276,10 +283,13 @@ export default function RoomPage() {
   }, [roomId]);
 
   useEffect(() => {
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = (isScreenSharing && localScreenStream ? localScreenStream : localStream) || null;
-    }
-  }, [isScreenSharing, localScreenStream, localStream]);
+    const video = localVideoRef.current;
+    if (!video) return;
+    video.srcObject = (isScreenSharing && localScreenStream ? localScreenStream : localStream) || null;
+    if (video.srcObject) void video.play().catch(() => {
+      // A browser may defer playback until the next user gesture.
+    });
+  }, [isScreenSharing, localScreenStream, localStream, pinnedId]);
 
   useEffect(() => {
     if (localThumbRef.current && localStream) {
@@ -420,8 +430,17 @@ export default function RoomPage() {
     if (!pinnedId || pinnedId === 'local') return;
     if (!peers.some((p) => p.peerId === pinnedId)) {
       setPinnedId(null);
+      setLayoutMode('gallery');
     }
   }, [pinnedId, peers]);
+
+  useEffect(() => {
+    const peerIds = peers.map((peer) => peer.peerId);
+    setGalleryPeerOrder((current) => [
+      ...current.filter((peerId) => peerIds.includes(peerId)),
+      ...peerIds.filter((peerId) => !current.includes(peerId)),
+    ]);
+  }, [peers]);
 
   useEffect(() => {
     if (pinnedId) return;
@@ -557,9 +576,19 @@ export default function RoomPage() {
     };
   }, [hostPanelCompact]);
 
+  const hostFocusedParticipantId = hostSpotlight
+    ? hostSpotlight.participantUserId === userId
+      ? 'local'
+      : peers.find((peer) => peer.userId === hostSpotlight.participantUserId || peer.peerId === hostSpotlight.participantSocketId)?.peerId || null
+    : null;
+  const activePinnedId = hostSpotlight ? hostFocusedParticipantId : pinnedId;
+  const effectiveLayoutMode = hostSpotlight?.layout || layoutMode;
+  const hostSpotlightActive = Boolean(hostSpotlight);
+  const canReorderGallery = !hostSpotlightActive && !pinnedId && effectiveLayoutMode === 'gallery';
+
   const getStageSelection = () => {
-    if (pinnedId) {
-      return pinnedId;
+    if (activePinnedId) {
+      return activePinnedId;
     }
     if (activeSpeakerId === 'local' && !hideSelf) {
       return 'local';
@@ -588,11 +617,16 @@ export default function RoomPage() {
   ).slice().sort((a, b) =>
     Number(raisedHands.some((hand) => hand.socketId === b.peerId)) - Number(raisedHands.some((hand) => hand.socketId === a.peerId))
   );
+  const orderedPeers = filteredPeers.slice().sort((a, b) => {
+    const aOrder = galleryPeerOrder.indexOf(a.peerId);
+    const bOrder = galleryPeerOrder.indexOf(b.peerId);
+    return (aOrder < 0 ? Number.MAX_SAFE_INTEGER : aOrder) - (bOrder < 0 ? Number.MAX_SAFE_INTEGER : bOrder);
+  });
   const showLocalParticipant = !normalizedParticipantSearch
     || 'you'.includes(normalizedParticipantSearch)
     || userName.toLowerCase().includes(normalizedParticipantSearch);
   const roomLabel = roomId.slice(0, 8);
-  const stageLabel = pinnedId ? (stageSelection === 'local' ? 'You' : 'Pinned participant') : null;
+  const stageLabel = hostSpotlight ? 'Spotlight for everyone' : pinnedId ? (stageSelection === 'local' ? 'You' : 'Pinned participant') : null;
   const stageName = stageSelection === 'local'
     ? `You${isHost ? ' (Host)' : ''}`
     : pinnedPeer?.userData?.name || 'Guest';
@@ -609,10 +643,40 @@ export default function RoomPage() {
     }
   };
 
-  const pinLocal = () => { setPinnedId('local'); setLayoutMode('spotlight'); };
-  const pinPeer = (peerId: string) => { setPinnedId(peerId); setLayoutMode('spotlight'); };
-  const unpin = () => { setPinnedId(null); setLayoutMode('gallery'); };
-  const chooseLayout = (mode: 'gallery' | 'spotlight' | 'floating') => {
+  const pinLocal = () => {
+    if (hostSpotlightActive) return;
+    setPinnedId('local'); setLayoutMode('spotlight');
+  };
+  const pinPeer = (peerId: string) => {
+    if (hostSpotlightActive) return;
+    setPinnedId(peerId); setLayoutMode('spotlight');
+  };
+  const unpin = () => {
+    if (hostSpotlightActive) return;
+    setPinnedId(null); setLayoutMode('gallery');
+  };
+  const moveGalleryPeer = (peerId: string, beforePeerId: string) => {
+    if (!canReorderGallery || peerId === beforePeerId) return;
+    setGalleryPeerOrder((current) => {
+      const next = current.filter((id) => id !== peerId);
+      const targetIndex = next.indexOf(beforePeerId);
+      next.splice(targetIndex < 0 ? next.length : targetIndex, 0, peerId);
+      return next;
+    });
+  };
+  const chooseLayout = (mode: 'gallery' | 'spotlight' | 'sidebar') => {
+    if (isHost) {
+      if (mode === 'gallery') {
+        setHostLayout('gallery');
+        setPinnedId(null);
+        setLayoutMode('gallery');
+      } else {
+        const targetSocketId = hostSpotlight?.participantSocketId || (pinnedId && pinnedId !== 'local' ? pinnedId : undefined);
+        setHostLayout(mode, targetSocketId);
+      }
+      return;
+    }
+    if (hostSpotlight) return;
     setLayoutMode(mode);
     if (mode === 'gallery') {
       setPinnedId(null);
@@ -1151,7 +1215,7 @@ export default function RoomPage() {
                   )}
                 </Button>
 
-                {pinnedId ? (
+                {activePinnedId ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -1280,8 +1344,8 @@ export default function RoomPage() {
                         <span className={`flex h-8 w-8 items-center justify-center rounded-md ${isCameraOn ? 'text-emerald-300' : 'text-red-300'}`} title={isCameraOn ? 'Camera on' : 'Camera off'}>
                           {isCameraOn ? <VideoIcon className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
                         </span>
-                        <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white" onClick={pinnedId === 'local' ? unpin : pinLocal} title={pinnedId === 'local' ? 'Unpin' : 'Pin'}>
-                          {pinnedId === 'local' ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                        <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white" onClick={isHost ? (hostSpotlight ? clearHostSpotlight : () => setHostLayout('spotlight')) : hostSpotlight ? undefined : pinnedId === 'local' ? unpin : pinLocal} disabled={hostSpotlightActive && !isHost} title={isHost ? hostSpotlight ? 'Remove spotlight for everyone' : 'Spotlight me for everyone' : hostSpotlight ? 'Host spotlight is active' : pinnedId === 'local' ? 'Unpin' : 'Pin'}>
+                          {isHost && hostSpotlight ? <PinOff className="h-4 w-4" /> : hostSpotlight ? <Shield className="h-4 w-4" /> : pinnedId === 'local' ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                         </Button>
                       </div>
                     </div>
@@ -1335,10 +1399,11 @@ export default function RoomPage() {
                           size="icon"
                           variant="ghost"
                           className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white"
-                          onClick={pinnedId === p.peerId ? unpin : () => pinPeer(p.peerId)}
-                          title={pinnedId === p.peerId ? 'Unpin' : 'Pin'}
+                          onClick={hostSpotlight ? undefined : pinnedId === p.peerId ? unpin : () => pinPeer(p.peerId)}
+                          disabled={hostSpotlightActive}
+                          title={hostSpotlight ? 'Host spotlight is active' : pinnedId === p.peerId ? 'Unpin' : 'Pin'}
                         >
-                          {pinnedId === p.peerId ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                          {hostSpotlight ? <Shield className="h-4 w-4" /> : pinnedId === p.peerId ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                         </Button>
                         {isModerator ? (
                           <DropdownMenu>
@@ -1348,6 +1413,22 @@ export default function RoomPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52">
+                              {isHost ? (
+                                <>
+                                  <DropdownMenuItem onSelect={() => setHostSpotlightForParticipant(p.peerId, 'spotlight')}>
+                                    <Pin className="h-4 w-4" /> Spotlight for everyone
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setHostSpotlightForParticipant(p.peerId, 'sidebar')}>
+                                    <PanelRight className="h-4 w-4" /> Sidebar for everyone
+                                  </DropdownMenuItem>
+                                  {hostSpotlight?.participantSocketId === p.peerId ? (
+                                    <DropdownMenuItem onSelect={clearHostSpotlight}>
+                                      <PinOff className="h-4 w-4" /> Remove spotlight
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                  <DropdownMenuSeparator />
+                                </>
+                              ) : null}
                               <DropdownMenuItem onSelect={() => hostMute(p.peerId)}><MicOff className="h-4 w-4" /> Mute participant</DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => hostStopVideo(p.peerId)}><VideoOff className="h-4 w-4" /> Stop video</DropdownMenuItem>
                               {isHost ? <DropdownMenuItem onSelect={() => transferHost(p.peerId)}><Crown className="h-4 w-4" /> Make host</DropdownMenuItem> : null}
@@ -1414,9 +1495,9 @@ export default function RoomPage() {
         </div>
       ) : null}
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Main Video Area */}
-        <div className="relative flex min-h-0 flex-1 flex-col items-stretch justify-start gap-3 overflow-hidden p-3 sm:p-4">
+        <div className={`relative flex min-h-0 flex-1 items-stretch justify-start gap-3 overflow-hidden p-3 sm:p-4 ${activePinnedId && effectiveLayoutMode === 'sidebar' ? 'flex-row' : 'flex-col'}`}>
             {joinStatus !== 'approved' && !needsName && (
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-xl">
                 <div className="max-w-4xl w-full flex flex-col md:flex-row gap-8 items-center justify-center p-8">
@@ -1519,7 +1600,7 @@ export default function RoomPage() {
             )}
           {/* Stage (Pinned) */}
           <div
-            className={pinnedId ? (isFullscreen ? 'h-full w-full min-h-0' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1') : 'hidden'}
+            className={activePinnedId ? (isFullscreen ? 'h-full w-full min-h-0' : effectiveLayoutMode === 'sidebar' ? 'flex min-h-0 min-w-0 flex-1' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1') : 'hidden'}
           >
             <Card
               className={
@@ -1591,12 +1672,12 @@ export default function RoomPage() {
                   {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </Button>
 
-                {pinnedId ? (
+                {activePinnedId && (!hostSpotlight || isHost) ? (
                   <Button
                     size="sm"
                     variant="secondary"
                     className="h-10 rounded-full border border-white/10 bg-black/35 px-3 text-white hover:bg-black/55"
-                    onClick={unpin}
+                    onClick={hostSpotlight ? clearHostSpotlight : unpin}
                     title="Unpin"
                   >
                     <PinOff className="w-4 h-4" />
@@ -1631,7 +1712,7 @@ export default function RoomPage() {
                 {hideSelf ? 'Show me' : 'Hide me'}
               </Button>
 
-              {pinnedId ? (
+              {activePinnedId ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1644,21 +1725,21 @@ export default function RoomPage() {
             </div>
 
             <div className="text-xs text-white/45">
-              {pinnedId ? 'Focus view' : 'Gallery view'}
+              {activePinnedId ? (hostSpotlight ? 'Host spotlight' : 'Focus view') : 'Gallery view'}
             </div>
           </div>
 
-          {layoutMode !== 'spotlight' ? (
-          <div className={pinnedId && layoutMode === 'floating'
-            ? 'pointer-events-none absolute bottom-4 right-4 z-20 w-[min(62vw,720px)] max-w-[calc(100%-2rem)]'
-            : `mx-auto w-full max-w-[1600px] ${pinnedId ? 'shrink-0' : 'flex min-h-0 flex-1 items-center'}`}>
-            <div className={pinnedId
-              ? `pointer-events-auto flex w-full max-w-full gap-3 overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/75 p-2 shadow-2xl backdrop-blur-xl ${layoutMode === 'floating' ? 'max-h-[30vh]' : 'pb-2'}`
+          {effectiveLayoutMode !== 'spotlight' ? (
+          <div className={activePinnedId && effectiveLayoutMode === 'sidebar'
+            ? 'min-h-0 w-[min(22rem,28vw)] shrink-0'
+            : 'mx-auto w-full max-w-[1600px] flex min-h-0 flex-1 items-center'}>
+            <div className={activePinnedId
+              ? `pointer-events-auto flex w-full max-w-full gap-3 rounded-2xl border border-white/10 bg-slate-950/75 p-2 shadow-2xl backdrop-blur-xl ${effectiveLayoutMode === 'sidebar' ? 'h-full flex-col overflow-y-auto' : 'overflow-x-auto pb-2'}`
               : `grid w-full content-center gap-3 ${participantCount <= 1 ? 'grid-cols-1' : participantCount <= 4 ? 'grid-cols-1 sm:grid-cols-2' : participantCount <= 9 ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4'}`}>
               {!hideSelf && (
                 <Card
-                    className={`relative mx-auto aspect-video cursor-pointer overflow-hidden rounded-2xl border bg-[#101820] shadow-none transition ${activeSpeakerId === 'local' ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'} ${pinnedId ? 'w-52 shrink-0' : participantCount === 1 ? 'w-full max-w-5xl' : 'w-full'}`}
-                  onClick={pinLocal}
+                    className={`relative mx-auto aspect-video cursor-pointer overflow-hidden rounded-2xl border bg-[#101820] shadow-none transition ${activeSpeakerId === 'local' ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'} ${activePinnedId ? (effectiveLayoutMode === 'sidebar' ? 'w-full shrink-0' : 'w-52 shrink-0') : participantCount === 1 ? 'w-full max-w-5xl' : 'w-full'}`}
+                  onClick={hostSpotlightActive ? undefined : pinLocal}
                 >
                   <video
                     ref={localThumbRef}
@@ -1678,7 +1759,7 @@ export default function RoomPage() {
                     {isMicOn ? <Mic className="h-3.5 w-3.5 shrink-0" /> : <MicOff className="h-3.5 w-3.5 shrink-0 text-red-300" />}
                     <span className="truncate">You {isHost ? '(Host)' : ''}</span>
                   </div>
-                  {pinnedId === 'local' ? (
+                  {activePinnedId === 'local' ? (
                     <div className="absolute top-3 right-3 rounded-full border border-white/10 bg-black/45 p-1.5 text-white">
                       <Pin className="w-3.5 h-3.5" />
                     </div>
@@ -1686,13 +1767,17 @@ export default function RoomPage() {
                 </Card>
               )}
 
-              {peers.map((peerConn, index) => {
+              {orderedPeers.map((peerConn, index) => {
                 const stream = peerConn.stream;
                 return (
                   <React.Fragment key={peerConn.peerId}>
                   <Card
-                    className={`relative mx-auto aspect-video cursor-pointer overflow-hidden rounded-2xl border bg-[#101820] shadow-none transition ${activeSpeakerId === peerConn.peerId ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'} ${pinnedId ? 'w-52 shrink-0' : 'w-full'}`}
-                    onClick={() => pinPeer(peerConn.peerId)}
+                    draggable={canReorderGallery}
+                    onDragStart={() => { draggedGalleryPeerRef.current = peerConn.peerId; }}
+                    onDragOver={(event) => { if (canReorderGallery) event.preventDefault(); }}
+                    onDrop={(event) => { event.preventDefault(); moveGalleryPeer(draggedGalleryPeerRef.current || '', peerConn.peerId); draggedGalleryPeerRef.current = null; }}
+                    className={`relative mx-auto aspect-video ${canReorderGallery ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} overflow-hidden rounded-2xl border bg-[#101820] shadow-none transition ${activeSpeakerId === peerConn.peerId ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'} ${activePinnedId ? (effectiveLayoutMode === 'sidebar' ? 'w-full shrink-0' : 'w-52 shrink-0') : 'w-full'}`}
+                    onClick={hostSpotlightActive ? undefined : () => pinPeer(peerConn.peerId)}
                   >
                     {stream && stream.getVideoTracks().length > 0 ? (
                       <MeetingVideo userId={peerConn.userId} stream={stream} className="w-full h-full object-cover bg-black" />
@@ -1715,7 +1800,7 @@ export default function RoomPage() {
                       <span className="truncate">{peerConn.userData?.name || `Guest ${index + 1}`}</span>
                     </div>
 
-                    {pinnedId === peerConn.peerId ? (
+                    {activePinnedId === peerConn.peerId ? (
                       <div className="absolute top-3 right-3 rounded-full border border-white/10 bg-black/45 p-1.5 text-white">
                         <Pin className="w-3.5 h-3.5" />
                       </div>
@@ -1723,7 +1808,7 @@ export default function RoomPage() {
                   </Card>
                   {peerConn.screenStream?.getVideoTracks().length ? (
                     <Card
-                      className="relative aspect-video w-56 shrink-0 cursor-pointer overflow-hidden rounded-[22px] border border-cyan-400/30 bg-[#08101b]"
+                      className={`relative aspect-video ${effectiveLayoutMode === 'sidebar' ? 'w-full' : 'w-56'} shrink-0 cursor-pointer overflow-hidden rounded-[22px] border border-cyan-400/30 bg-[#08101b]`}
                       onClick={() => pinPeer(peerConn.peerId)}
                     >
                       <MeetingVideo userId={peerConn.userId} screen stream={peerConn.screenStream}
@@ -2280,25 +2365,25 @@ export default function RoomPage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Layout</DropdownMenuLabel>
-                <DropdownMenuItem className="items-center gap-3 py-2" onSelect={() => chooseLayout('gallery')}>
+                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('gallery')}>
                   <span aria-hidden="true" className="grid h-8 w-10 grid-cols-2 gap-0.5 rounded border border-current/30 p-0.5 opacity-80">
                     <span className="rounded-sm bg-current/45" /><span className="rounded-sm bg-current/25" />
                     <span className="rounded-sm bg-current/25" /><span className="rounded-sm bg-current/45" />
                   </span>
                   <span className="flex flex-col"><span>Gallery view</span><span className="text-[10px] text-muted-foreground">Show everyone in a grid</span></span>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="items-center gap-3 py-2" onSelect={() => chooseLayout('spotlight')}>
+                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('spotlight')}>
                   <span aria-hidden="true" className="flex h-8 w-10 items-center justify-center rounded border border-current/30 p-1 opacity-80">
                     <span className="h-full w-full rounded-sm bg-current/40" />
                   </span>
                   <span className="flex flex-col"><span>Spotlight view</span><span className="text-[10px] text-muted-foreground">Focus one participant</span></span>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="items-center gap-3 py-2" onSelect={() => chooseLayout('floating')}>
-                  <span aria-hidden="true" className="flex h-8 w-10 items-end justify-end gap-0.5 rounded border border-current/30 p-1 opacity-80">
-                    <span className="h-full flex-1 rounded-sm bg-current/25" />
-                    <span className="h-3/5 w-3/5 rounded-sm bg-current/55" />
+                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('sidebar')}>
+                  <span aria-hidden="true" className="flex h-8 w-10 gap-0.5 rounded border border-current/30 p-1 opacity-80">
+                    <span className="h-full flex-1 rounded-sm bg-current/40" />
+                    <span className="flex h-full w-2/5 flex-col gap-0.5"><span className="flex-1 rounded-sm bg-current/55" /><span className="flex-1 rounded-sm bg-current/25" /></span>
                   </span>
-                  <span className="flex flex-col"><span>Floating filmstrip</span><span className="text-[10px] text-muted-foreground">Focus with floating tiles</span></span>
+                  <span className="flex flex-col"><span>Sidebar view</span><span className="text-[10px] text-muted-foreground">Focus with side tiles</span></span>
                 </DropdownMenuItem>
                 {isModerator ? (
                   <>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useLiveKitRoom } from './useLiveKitRoom';
+import { useLiveKitRoom, type HostSpotlight } from './useLiveKitRoom';
 import { useWebRTC } from './useWebRTC';
 
 export type MeetingMediaProvider = 'mesh' | 'livekit' | null;
@@ -26,5 +26,15 @@ export function useMeetingMedia(
     enabled: provider === 'mesh',
   });
 
-  return provider === 'mesh' ? { ...mesh, livekitRoom: undefined } : livekit;
+  if (provider === 'mesh') {
+    return {
+      ...mesh,
+      livekitRoom: undefined,
+      hostSpotlight: null as HostSpotlight | null,
+      setHostSpotlightForParticipant: (_targetSocketId: string, _layout: 'spotlight' | 'sidebar') => undefined,
+      clearHostSpotlight: () => undefined,
+      setHostLayout: (_layout: 'gallery' | 'spotlight' | 'sidebar', _targetSocketId?: string) => undefined,
+    };
+  }
+  return livekit;
 }

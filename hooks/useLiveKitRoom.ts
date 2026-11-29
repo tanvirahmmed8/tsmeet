@@ -32,6 +32,12 @@ import { useMeetingSignals } from './useMeetingSignals';
 type BackgroundMode = 'none' | 'blur' | 'image';
 type JoinStatus = 'idle' | 'pending' | 'approved' | 'denied' | 'password-required' | 'password-incorrect';
 type NetworkQuality = 'Excellent' | 'Good' | 'Poor' | 'Critical' | 'Unknown';
+export type HostSpotlight = {
+  participantSocketId: string;
+  participantUserId: string;
+  layout: 'spotlight' | 'sidebar';
+  hostUserId?: string;
+};
 
 interface LiveKitConfig {
   signalingServer: string;
@@ -105,6 +111,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const hostMutedRef = useRef(false);
   const mediaGenerationRef = useRef(0);
   const mediaPreferencesRef = useRef<MeetingMediaPreferences | null>(null);
+  const hostSpotlightRef = useRef<HostSpotlight | null>(null);
   const connectingRef = useRef(false);
   const inboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
   const outboundStatsRef = useRef<Map<string, { packetsReceived: number; packetsLost: number }>>(new Map());
@@ -130,6 +137,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [meetingEnded, setMeetingEnded] = useState(false);
   const [isMeetingLocked, setIsMeetingLocked] = useState(false);
+  const [hostSpotlight, setHostSpotlight] = useState<HostSpotlight | null>(null);
   const [backgroundMode, setBackgroundModeState] = useState<BackgroundMode>('none');
   const [backgroundImage, setBackgroundImageState] = useState<string | null>(null);
   const [manualLowDataMode, setManualLowDataMode] = useState(Boolean(config.lowDataMode));
@@ -217,7 +225,9 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     const participants = Array.from(room.remoteParticipants.values()).sort((a, b) => {
       const aPeerId = signalingByUser.get(identityUserId(a.identity))?.socketId || a.identity;
       const bPeerId = signalingByUser.get(identityUserId(b.identity))?.socketId || b.identity;
-      const score = (id: string) => id === config.pinnedParticipantId ? 2 : id === config.activeSpeakerId ? 1 : 0;
+      const score = (id: string) => id === config.pinnedParticipantId || id === hostSpotlightRef.current?.participantSocketId
+        ? 2
+        : id === config.activeSpeakerId ? 1 : 0;
       return score(bPeerId) - score(aPeerId);
     });
     const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -227,7 +237,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
 
     participants.forEach((participant, index) => {
       const peerId = signalingByUser.get(identityUserId(participant.identity))?.socketId || participant.identity;
-      const priority = peerId === config.pinnedParticipantId || peerId === config.activeSpeakerId;
+      const priority = peerId === config.pinnedParticipantId || peerId === hostSpotlightRef.current?.participantSocketId || peerId === config.activeSpeakerId;
       const override = qualityOverridesRef.current.get(peerId);
       participant.audioTrackPublications.forEach((publication) => publication.setSubscribed(true));
       participant.videoTrackPublications.forEach((publication) => {
@@ -616,6 +626,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     setIsScreenSharing(false);
     setIsHost(false);
     setCoHosts(new Set());
+    hostSpotlightRef.current = null;
+    setHostSpotlight(null);
     setPendingRequests([]);
     setUnmuteRequests([]);
   }, []);
@@ -685,6 +697,24 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     socket.on('cohost-demoted', ({ userId: value }) => setCoHosts((items) => {
       const next = new Set(items); next.delete(String(value)); return next;
     }));
+    socket.on('host-spotlight-updated', (data) => {
+      if (data?.roomId !== roomId || !data?.participantSocketId || !data?.participantUserId) return;
+      if (!['spotlight', 'sidebar'].includes(data.layout)) return;
+      const nextSpotlight = {
+        participantSocketId: String(data.participantSocketId),
+        participantUserId: String(data.participantUserId),
+        layout: data.layout,
+        hostUserId: data.hostUserId ? String(data.hostUserId) : undefined,
+      } satisfies HostSpotlight;
+      hostSpotlightRef.current = nextSpotlight;
+      setHostSpotlight(nextSpotlight);
+    });
+    socket.on('host-spotlight-cleared', (data) => {
+      if (!data?.roomId || data.roomId === roomId) {
+        hostSpotlightRef.current = null;
+        setHostSpotlight(null);
+      }
+    });
     socket.on('unmute-request', (request: UnmuteRequest) => setUnmuteRequests((items) =>
       items.some((item) => item.socketId === request.socketId) ? items : [...items, request]));
     socket.on('hand-raised', (hand: RaisedHand) => setRaisedHands((items) =>
@@ -728,6 +758,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
 
     return () => {
       socket.removeAllListeners(); socket.disconnect(); socketRef.current = null;
+      setHostSpotlight(null);
       disconnectMedia();
     };
   }, [bindMeetingSignals, config.enabled, config.signalingServer, disconnectMedia, receiveMessage, roomId, saveMediaPreferences, syncLocalStream, syncRemoteParticipants, userId]);
@@ -868,6 +899,19 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     disconnectMedia();
   }, [disconnectMedia, roomId, userId]);
   const setIsLowDataMode = useCallback((enabled: boolean) => setManualLowDataMode(enabled), []);
+  const setHostSpotlightForParticipant = useCallback((targetSocketId: string, layout: 'spotlight' | 'sidebar') => {
+    emit('set-host-spotlight', { roomId, targetSocketId, layout });
+  }, [emit, roomId]);
+  const clearHostSpotlight = useCallback(() => {
+    emit('clear-host-spotlight', { roomId });
+  }, [emit, roomId]);
+  const setHostLayout = useCallback((layout: 'gallery' | 'spotlight' | 'sidebar', targetSocketId?: string) => {
+    if (layout === 'gallery') {
+      emit('clear-host-spotlight', { roomId });
+      return;
+    }
+    emit('set-host-spotlight', { roomId, ...(targetSocketId ? { targetSocketId } : {}), layout });
+  }, [emit, roomId]);
   const setParticipantVideoQuality = useCallback((peerId: string, quality: 'high' | 'medium' | 'low' | 'off') => {
     qualityOverridesRef.current.set(peerId, quality === 'off' ? 'off' : {
       high: VideoQuality.HIGH,
@@ -890,5 +934,6 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     demoteFromCoHost, endMeeting, raiseHand, lowerHand, toggleCamera, toggleMicrophone,
     switchCameraInput, switchMicrophoneInput, toggleScreenShare, leaveRoom, meetingEnded,
     setParticipantVideoQuality, removeParticipant, isMeetingLocked, setMeetingLocked,
+    hostSpotlight, setHostSpotlightForParticipant, clearHostSpotlight, setHostLayout,
   };
 }

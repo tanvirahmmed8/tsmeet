@@ -230,10 +230,10 @@ Status: Not started. Estimate: **2.5–4.5 h**.
 
 ### M16 — GAP-02: Host spotlight
 
-Status: Not started. Estimate: **7–12 h**.
+Status: Local implementation complete; deployment and multi-browser acceptance pending. Estimate: **7–12 h**.
 
-- [ ] **Step 1 — Verify (1–2 h):** Existing pin বনাম shared spotlight code/behaviour যাচাই। Host-controlled shared view না থাকলে missing feature হিসেবে scope; server role/event design review প্রয়োজন। ফলাফলে classification, reproduction steps, local/server difference ও evidence লিখতে হবে।
-- [ ] **Step 2 — Fix (4–7 h):** Authorized host spotlight set/clear, participant leave ও late join state implement; socket contract বদলালে API.md update। Relevant regression test ও local checks চালিয়ে result লিখতে হবে।
+- [x] **Step 1 — Verify (1–2 h):** Existing pin বনাম shared spotlight code/behaviour যাচাই হয়েছে। Personal participant focus ছিল; host-controlled shared view missing হিসেবে scope করা হয়েছে।
+- [x] **Step 2 — Fix (4–7 h):** Host-only spotlight set/clear, Spotlight/Sidebar global layout, Gallery fallback, participant leave/late-join state, attendee focus lock এবং local Gallery reorder implement হয়েছে; Socket.IO contract ও API.md update হয়েছে। Typecheck এবং targeted lint pass করেছে; one existing hook warning remains.
 - [ ] **Step 3 — Local commit → server commands → retest (2–3 h):** নিচের release procedure অনুযায়ী scoped commit/push commands, প্রয়োজনীয় native server deployment/restart commands এবং rollback instructions দিতে হবে। Commit/build deployed হয়েছে confirm করে test: সব participant spotlight দেখেন; pin থেকে আলাদা; guest privilege escalation নেই; spotlighted user leave ও late join handled। Result ও commit reference record হলে step complete।
 
 ### M17 — GAP-01: Virtual backgrounds

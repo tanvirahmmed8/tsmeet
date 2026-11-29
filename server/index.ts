@@ -215,6 +215,11 @@ io.on('connection', (socket) => {
   const emitVisibleParticipants = (roomId: string) => {
     io.to(roomId).emit('visible-participants-updated', roomManager.getVisibleParticipants(roomId));
   };
+  const emitHostSpotlight = (roomId: string) => {
+    const spotlight = roomManager.getHostSpotlight(roomId);
+    if (spotlight) io.to(roomId).emit('host-spotlight-updated', { roomId, ...spotlight });
+    else io.to(roomId).emit('host-spotlight-cleared', { roomId });
+  };
 
   const isParticipant = (roomId: string, socketId: string) => Boolean(roomManager.getParticipant(roomId, socketId));
   const isParticipantAndTargetInRoom = (roomId: string, targetSocketId: string) =>
@@ -349,6 +354,8 @@ io.on('connection', (socket) => {
         emitHostChange(roomId, socket.id, joiningUserId);
         emitVisibleParticipants(roomId);
         emitRecordingSession(roomId);
+        const hostSpotlight = roomManager.getHostSpotlight(roomId);
+        if (hostSpotlight) socket.emit('host-spotlight-updated', { roomId, ...hostSpotlight });
 
         roomManager.getPending(roomId).forEach((pendingRequest) => {
           socket.emit('join-request', {
@@ -446,6 +453,8 @@ io.on('connection', (socket) => {
     });
 
     emitVisibleParticipants(roomId);
+    const hostSpotlight = roomManager.getHostSpotlight(roomId);
+    if (hostSpotlight) targetSocket.emit('host-spotlight-updated', { roomId, ...hostSpotlight });
   };
 
   socket.on('approve-join', async (payload: any) => {
@@ -501,6 +510,7 @@ io.on('connection', (socket) => {
     if ((!host || host.socketId !== socket.id) && !isCoHost) return;
     const target = roomManager.getParticipant(roomId, targetSocketId);
     if (!target) return;
+
     await muteLiveKitParticipant(roomId, target.userId, 'microphone').catch((error) =>
       console.warn(`[Room ${roomId}] LiveKit microphone mute failed`, error)
     );
@@ -552,6 +562,8 @@ io.on('connection', (socket) => {
     const target = roomManager.getParticipant(roomId, targetSocketId);
     if (!target) return;
 
+    const spotlightCleared = roomManager.clearHostSpotlightForParticipant(roomId, targetSocketId);
+
     await pool.query(
       `UPDATE meeting_waiting_participants SET status = 'denied', decided_at = NOW()
        WHERE room_id = $1 AND user_id = $2`,
@@ -566,6 +578,7 @@ io.on('connection', (socket) => {
     targetSocket?.leave(roomId);
     socket.to(roomId).emit('user-left', { socketId: targetSocketId, userId: target.userId });
     emitVisibleParticipants(roomId);
+    if (spotlightCleared) emitHostSpotlight(roomId);
     audit(roomId, 'participant.removed', target.userId);
   });
 
@@ -577,6 +590,28 @@ io.on('connection', (socket) => {
     await pool.query('UPDATE rooms SET is_locked = $1 WHERE id = $2', [locked, roomId]);
     io.to(roomId).emit('meeting-lock-changed', { roomId, locked });
     audit(roomId, locked ? 'room.locked' : 'room.unlocked');
+  });
+
+  socket.on('set-host-spotlight', (payload: any) => {
+    const { roomId, layout } = payload || {};
+    const targetSocketId = payload?.targetSocketId || socket.id;
+    if (!roomId || !['spotlight', 'sidebar'].includes(layout)) return;
+    const host = roomManager.getHost(roomId);
+    if (!host || host.socketId !== socket.id) return;
+    const spotlight = roomManager.setHostSpotlight(roomId, targetSocketId, layout, String(host.userId || ''));
+    if (!spotlight) return;
+    emitHostSpotlight(roomId);
+    audit(roomId, 'room.host_spotlight_set', spotlight.participantUserId, { layout });
+  });
+
+  socket.on('clear-host-spotlight', (payload: any) => {
+    const { roomId } = payload || {};
+    if (!roomId) return;
+    const host = roomManager.getHost(roomId);
+    if (!host || host.socketId !== socket.id) return;
+    if (!roomManager.clearHostSpotlight(roomId)) return;
+    emitHostSpotlight(roomId);
+    audit(roomId, 'room.host_spotlight_cleared');
   });
 
   socket.on('transfer-host', async (payload: any) => {
@@ -776,6 +811,7 @@ io.on('connection', (socket) => {
   socket.on('leave-room', (roomId: string, userId: string) => {
     if (!roomId || !isParticipant(roomId, socket.id)) return;
     const participant = roomManager.getParticipant(roomId, socket.id);
+    const spotlightCleared = roomManager.clearHostSpotlightForParticipant(roomId, socket.id);
     roomManager.removeUserFromRoom(roomId, socket.id);
     const hostChanges = roomManager.handleHostDisconnect(socket.id);
     hostChanges.forEach((change) => {
@@ -789,6 +825,7 @@ io.on('connection', (socket) => {
     if (!participant?.hidden) {
       socket.to(roomId).emit('user-left', { socketId: socket.id, userId: participant?.userId || userId });
       emitVisibleParticipants(roomId);
+      if (spotlightCleared) emitHostSpotlight(roomId);
     }
     socket.leave(roomId);
     console.log(`[Room ${roomId}] User ${participant?.userId || userId} left`);
@@ -840,6 +877,9 @@ io.on('connection', (socket) => {
       .getAllRooms()
       .find((room) => roomManager.getParticipant(room.roomId, socket.id))?.roomId;
 
+    const spotlightClearedRooms = roomManager.getAllRooms()
+      .filter((room) => roomManager.getHostSpotlight(room.roomId)?.participantSocketId === socket.id)
+      .map((room) => room.roomId);
     roomManager.removeUserBySocketId(socket.id);
     const hostChanges = roomManager.handleHostDisconnect(socket.id);
     hostChanges.forEach((change) => {
@@ -852,6 +892,7 @@ io.on('connection', (socket) => {
     if (participantRoomId && !participant?.hidden) {
       emitVisibleParticipants(participantRoomId);
     }
+    spotlightClearedRooms.forEach((roomId) => emitHostSpotlight(roomId));
     recordingSessionManager.releaseRecorderSocket(socket.id).forEach((session) => {
       void persistRecordingSessionState(session.id).catch((error) => {
         console.error(`[Room ${session.roomId}] Failed to persist released recorder session:`, error);

@@ -765,6 +765,8 @@ The waiting room is the authorisation gate for media, not just a UI step.
 | `host-stop-video` | `{ roomId, targetSocketId }` | host / co-host |
 | `remove-participant` | `{ roomId, targetSocketId }` | host / co-host |
 | `set-meeting-lock` | `{ roomId, locked }` | host |
+| `set-host-spotlight` | `{ roomId, targetSocketId?, layout: 'spotlight' | 'sidebar' }` | host |
+| `clear-host-spotlight` | `{ roomId }` | host |
 | `transfer-host` | `{ roomId, targetSocketId }` | host |
 | `promote-cohost` | `{ roomId, targetSocketId }` | host |
 | `demote-cohost` | `{ roomId, targetSocketId }` | host |
@@ -814,6 +816,8 @@ participants of that room before acting, and writes a `security_audit_logs` row.
 | `participant-removed` | `{ roomId }` — sent to the removed socket |
 | `meeting-lock-changed` | `{ roomId, locked }` |
 | `host-changed` | `{ hostSocketId, hostUserId }` |
+| `host-spotlight-updated` | `{ roomId, participantSocketId, participantUserId, layout, hostUserId? }` |
+| `host-spotlight-cleared` | `{ roomId }` |
 | `cohost-promoted` | `{ userId, socketId }` |
 | `cohost-demoted` | `{ userId, socketId }` |
 | `hand-raised` | `{ roomId, socketId, userId, userData }` |
