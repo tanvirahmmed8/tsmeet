@@ -77,6 +77,19 @@ export class RecordingSessionManager {
     return sessionId ? this.getSession(sessionId) : null;
   }
 
+  canPause(sessionId: string) {
+    return this.sessions.get(sessionId)?.status === 'recording';
+  }
+
+  canResume(sessionId: string) {
+    return this.sessions.get(sessionId)?.status === 'paused';
+  }
+
+  canStop(sessionId: string) {
+    const status = this.sessions.get(sessionId)?.status;
+    return status === 'recording' || status === 'paused';
+  }
+
   claimSession(sessionId: string, serviceInstanceId: string, recorderSocketId: string) {
     const session = this.sessions.get(sessionId);
     if (!session) return null;
@@ -101,7 +114,7 @@ export class RecordingSessionManager {
 
   pauseSession(sessionId: string) {
     const session = this.sessions.get(sessionId);
-    if (!session) return null;
+    if (!session || session.status !== 'recording') return null;
     session.status = 'paused';
     session.updatedAt = new Date().toISOString();
     return session;
@@ -109,7 +122,7 @@ export class RecordingSessionManager {
 
   resumeSession(sessionId: string) {
     const session = this.sessions.get(sessionId);
-    if (!session) return null;
+    if (!session || session.status !== 'paused') return null;
     session.status = 'recording';
     session.updatedAt = new Date().toISOString();
     return session;

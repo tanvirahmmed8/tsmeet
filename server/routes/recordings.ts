@@ -101,6 +101,16 @@ async function stopCurrentSegment(sessionId: string) {
   return { ...segment, size_bytes: Number(file.size) };
 }
 
+async function hasCompletedSegment(sessionId: string) {
+  const result = await pool.query<any>(
+    `SELECT COUNT(*) AS completed_count
+     FROM recording_segments
+     WHERE recording_id = $1 AND status = 'completed'`,
+    [sessionId]
+  );
+  return Number(result.rows[0]?.completed_count || 0) > 0;
+}
+
 function broadcastRecordingSession(io: Server, session: RecordingSession | null) {
   if (!session) return;
   io.to(session.roomId).emit('recording-session-updated', session);
@@ -496,7 +506,21 @@ export function createUserRecordingRoutes(
       if (ownedRoom.error) {
         return res.status(ownedRoom.error.status).json(ownedRoom.error.body);
       }
+
+      // Starting recording is idempotent for a room. This prevents a double
+      // click, retry, or two browser tabs from creating a second Egress job.
+      const existing = recordingSessionManager.getActiveSessionForRoom(String(roomId));
+      if (existing) {
+        return res.status(200).json(existing);
+      }
       await assertStorageQuotaAvailable(String(ownedRoom.room.creator_id));
+
+      // The quota check yields to the event loop. Re-check after it so two
+      // simultaneous start requests cannot both launch a segment.
+      const existingAfterQuota = recordingSessionManager.getActiveSessionForRoom(String(roomId));
+      if (existingAfterQuota) {
+        return res.status(200).json(existingAfterQuota);
+      }
 
       const session = recordingSessionManager.createSession(
         roomId,
@@ -549,10 +573,14 @@ export function createUserRecordingRoutes(
         return res.status(ownedRoom.error.status).json(ownedRoom.error.body);
       }
 
+      if (!recordingSessionManager.canPause(req.params.sessionId)) {
+        return res.status(409).json({ error: 'Recording session is not currently recording' });
+      }
+
       await stopCurrentSegment(req.params.sessionId);
       const updated = recordingSessionManager.pauseSession(req.params.sessionId);
       if (!updated) {
-        return res.status(404).json({ error: 'Recording session not found' });
+        return res.status(409).json({ error: 'Recording session changed before it could be paused' });
       }
 
       await persistSessionSnapshot(updated);
@@ -575,12 +603,15 @@ export function createUserRecordingRoutes(
       if (ownedRoom.error) {
         return res.status(ownedRoom.error.status).json(ownedRoom.error.body);
       }
+      if (!recordingSessionManager.canResume(req.params.sessionId)) {
+        return res.status(409).json({ error: 'Recording session is not paused' });
+      }
       await assertStorageQuotaAvailable(String(ownedRoom.room.creator_id));
 
       const egress = await startRecordingSegment(session.roomId, session.id);
       const updated = recordingSessionManager.resumeSession(req.params.sessionId);
       if (!updated) {
-        return res.status(404).json({ error: 'Recording session not found' });
+        return res.status(409).json({ error: 'Recording session changed before it could be resumed' });
       }
       recordingSessionManager.claimSession(session.id, 'livekit-egress', egress.egressId);
 
@@ -611,10 +642,29 @@ export function createUserRecordingRoutes(
         return res.status(ownedRoom.error.status).json(ownedRoom.error.body);
       }
 
+      if (!recordingSessionManager.canStop(req.params.sessionId)) {
+        return res.status(409).json({ error: 'Recording session is not active' });
+      }
+
       await stopCurrentSegment(req.params.sessionId);
+      if (!(await hasCompletedSegment(req.params.sessionId))) {
+        const failed = recordingSessionManager.failSession(
+          req.params.sessionId,
+          'Recording stopped without a completed Egress file'
+        );
+        if (failed) {
+          await persistSessionSnapshot(failed);
+          await pool.query(
+            `UPDATE recordings SET status = 'failed', updated_at = NOW(), failure_reason = $2 WHERE id = $1`,
+            [failed.id, failed.failureReason]
+          );
+          broadcastRecordingSession(io, failed);
+        }
+        return res.status(502).json({ error: 'Recording did not produce a completed file' });
+      }
       const updated = recordingSessionManager.completeSession(req.params.sessionId);
       if (!updated) {
-        return res.status(404).json({ error: 'Recording session not found' });
+        return res.status(409).json({ error: 'Recording session changed before it could be stopped' });
       }
 
       await persistSessionSnapshot(updated);

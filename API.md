@@ -339,7 +339,9 @@ also checks the owner's storage quota before starting.
 
 Side effects: a `recordings` archive row is created, Egress is started, an
 audit-log entry `recording.started` is written, and every participant receives
-`recording-session-updated` over Socket.IO.
+`recording-session-updated` over Socket.IO. If the room already has an active
+session, the request is idempotent and returns that session with `200` without
+starting another Egress job.
 
 | Status | Cause |
 |---|---|
@@ -350,16 +352,18 @@ audit-log entry `recording.started` is written, and every participant receives
 ### `POST /api/recordings/sessions/:sessionId/pause`
 
 Stops the current Egress segment and moves the session to `paused`.
+Returns `409` unless the session is currently `recording`.
 
 ### `POST /api/recordings/sessions/:sessionId/resume`
 
 Re-checks quota, starts a new Egress segment, returns to `recording`. Can return
-`507`.
+`507`. Returns `409` unless the session is currently `paused`.
 
 ### `POST /api/recordings/sessions/:sessionId/stop`
 
 Stops the final segment, marks the session `completed`, and flips the archive row
-to `status = 'ready'` with `completed_at` set.
+to `status = 'ready'` with `completed_at` set. Returns `409` unless the session
+is currently `recording` or `paused`.
 
 ### `GET /api/recordings/rooms/:roomId/active`
 

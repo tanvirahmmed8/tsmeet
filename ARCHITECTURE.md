@@ -229,6 +229,17 @@ Design points worth keeping:
   `recording_segments` rows, and `recordings.object_key` names only the first.
   `GET /api/recordings/:id/segments` lists them all; `?segment=N` downloads one.
   Do not assume one file per recording.
+- **Recording start is idempotent per room.** Retries and double-clicks return
+  the existing active session instead of starting a second Egress job. Pause,
+  resume, and stop also enforce their allowed session states and reject stale
+  or concurrent commands with `409`.
+- **A segment is completed only when Egress supplies a file result.** Terminal
+  webhook events without a file are marked failed so the archive cannot expose
+  a missing or zero-byte recording as ready.
+- **Final assembly is a separate worker concern.** Paused recordings remain
+  multiple MP4 parts until an ffmpeg/assembly worker is deployed; the
+  application exposes signed per-segment downloads rather than pretending that
+  separate files are one continuous MP4.
 - **The bucket stays private.** Downloads go through a `302` to a short-lived
   presigned URL after an ownership check. There is no public object.
   The backend uses the AWS S3-compatible SDK with path-style addressing against

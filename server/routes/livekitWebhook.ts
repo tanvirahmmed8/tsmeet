@@ -42,7 +42,11 @@ export async function receiveLiveKitWebhook(req: Request, res: Response) {
     const egress = event.egressInfo;
     if (egress?.egressId && ['egress_updated', 'egress_ended'].includes(event.event)) {
       const file = egress.fileResults[0];
-      const failed = Boolean(egress.error);
+      const ended = event.event === 'egress_ended';
+      // A terminal Egress event without a file is not a usable recording. Do
+      // not expose a zero-byte or missing-object segment as completed.
+      const failed = Boolean(egress.error) || (ended && !file);
+      const failureReason = egress.error || (ended && !file ? 'LiveKit Egress ended without a recording file' : null);
       await pool.query(
         `UPDATE recording_segments
          SET status = $2,
@@ -52,9 +56,9 @@ export async function receiveLiveKitWebhook(req: Request, res: Response) {
          WHERE egress_id = $1`,
         [
           egress.egressId,
-          failed ? 'failed' : event.event === 'egress_ended' ? 'completed' : 'recording',
+          failed ? 'failed' : ended ? 'completed' : 'recording',
           file ? Number(file.size) : null,
-          failed ? egress.error : null,
+          failureReason,
         ]
       );
       if (failed) {
@@ -62,7 +66,7 @@ export async function receiveLiveKitWebhook(req: Request, res: Response) {
         await pool.query(
           `UPDATE recording_sessions SET status = 'failed', failure_reason = $2, updated_at = NOW()
            WHERE egress_id = $1`,
-          [egress.egressId, egress.error]
+          [egress.egressId, failureReason]
         );
         await pool.query(
           `UPDATE recordings INNER JOIN recording_sessions ON recording_sessions.id = recordings.id

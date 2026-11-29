@@ -125,6 +125,7 @@ Legend: **Available** — shipped and covered by the default stack ·
 | Private recording archive | Optional | Owner-only listing |
 | Short-lived presigned download URLs | Optional | Bucket stays private |
 | Per-segment download for paused recordings | Optional | Each part is individually retrievable |
+| Recording lifecycle safety | Optional | Start is idempotent per room; stale pause/resume/stop commands are rejected; Egress segments need a file result before completion |
 | Recording deletion | Optional | Removes rows, objects, and local files |
 | Storage quota enforcement | Optional | `507` when exhausted |
 | Session recovery after backend restart | Available | Unfinished sessions rehydrated at startup |
