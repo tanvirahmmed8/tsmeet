@@ -1994,10 +1994,10 @@ export default function RoomPage() {
       ) : null}
 
       {/* Control Bar */}
-      <div className="relative shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
+      <div className="relative z-[100] shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent"></div>
         {videoSettingsOpen ? (
-          <div className="absolute bottom-[68px] left-1/2 z-50 flex w-[min(340px,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-white/10 bg-slate-950/98 p-3 shadow-2xl backdrop-blur-xl">
+          <div role="dialog" aria-label="Video settings" className="absolute bottom-[calc(100%+0.75rem)] left-1/2 z-[120] flex max-h-[min(560px,calc(100dvh-96px))] w-[min(340px,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/98 p-3 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center justify-between px-1 pb-1">
               <div>
                 <p className="text-sm font-semibold">Video options</p>
@@ -2094,7 +2094,7 @@ export default function RoomPage() {
         ) : null}
 
         {audioSettingsOpen ? (
-          <div className="absolute bottom-[68px] left-1/2 z-50 w-[min(390px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-white/10 bg-slate-950/98 p-2 text-white shadow-2xl backdrop-blur-xl">
+          <div role="dialog" aria-label="Audio settings" className="absolute bottom-[calc(100%+0.75rem)] left-1/2 z-[120] w-[min(390px,calc(100vw-24px))] max-h-[min(560px,calc(100dvh-96px))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/98 p-2 text-white shadow-2xl backdrop-blur-xl">
             <div className="flex items-center justify-between px-3 py-2">
               <div>
                 <p className="text-sm font-semibold">Audio</p>
@@ -2184,9 +2184,10 @@ export default function RoomPage() {
                 type="button"
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white"
                 onClick={() => setAudioSettingsOpen(false)}
+                aria-label="Close audio settings"
               >
-                <Settings className="h-4 w-4 text-white/65" />
-                <span>Audio settings</span>
+                <ChevronDown className="h-4 w-4 text-white/65" />
+                <span>Done</span>
               </button>
             </div>
           </div>
@@ -2328,7 +2329,7 @@ export default function RoomPage() {
               className={(activeSidebarTab === "chat") ? 'hidden h-11 w-11 rounded-full bg-primary px-0 hover:bg-primary/90 sm:flex' : 'hidden h-11 w-11 rounded-full border-0 bg-white/10 px-0 text-white/80 hover:bg-white/20 hover:text-white sm:flex'}
             >
               <MessageSquare className="w-5 h-5" />
-              {unreadChatCount > 0 ? <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span> : null}
+              {unreadChatCount > 0 ? <span aria-hidden="true" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white shadow-sm ring-2 ring-slate-950">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span> : null}
             </Button>
 
             <Button
@@ -2339,14 +2340,14 @@ export default function RoomPage() {
               title="Participants"
             >
               <Users className="h-5 w-5" />
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-slate-950">{participantCount}</span>
+              <span className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-slate-950 shadow-sm ring-2 ring-slate-950">{participantCount}</span>
             </Button>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="lg" variant="outline" className="relative h-11 w-11 rounded-full border-0 bg-white/10 px-0 text-white/80 hover:bg-white/20 hover:text-white" title="More meeting options" aria-label={unreadChatCount ? `More meeting options, ${unreadChatCount} unread chat messages` : 'More meeting options'}>
                   <MoreHorizontal className="h-5 w-5" />
-                  {unreadChatCount > 0 ? <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white sm:hidden">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span> : null}
+                  {unreadChatCount > 0 ? <span aria-hidden="true" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white shadow-sm ring-2 ring-slate-950 sm:hidden">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span> : null}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" sideOffset={10} className="w-56">
