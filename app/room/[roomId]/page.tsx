@@ -45,6 +45,19 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Toaster } from '@/components/ui/sonner';
+import { copyMeetingLinkWithFeedback } from '@/components/meeting/copy-meeting-link';
+import { describeRequestTime, latestRequest, trackFirstSeen, waitingSummary } from '@/lib/meetingRequests';
+import {
   Mic,
   MicOff,
   Video as VideoIcon,
@@ -261,6 +274,32 @@ export default function RoomPage() {
   });
 
   const isModerator = isHost || coHosts.has(userId);
+  // Waiting-room and unmute requests must be visible without opening the
+  // participants sheet and without relying on notification sounds.
+  const visibleJoinRequests = isModerator ? pendingRequests : [];
+  const visibleUnmuteRequests = isModerator ? unmuteRequests : [];
+  const waiting = waitingSummary(visibleJoinRequests.length, visibleUnmuteRequests.length);
+  const [requestSeenAt, setRequestSeenAt] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const keys = [
+      ...pendingRequests.map((request) => `join:${request.socketId}`),
+      ...unmuteRequests.map((request) => `unmute:${request.socketId}`),
+    ];
+    setRequestSeenAt((current) => trackFirstSeen(current, keys, Date.now()));
+  }, [pendingRequests, unmuteRequests]);
+  const newestJoinRequest = latestRequest(visibleJoinRequests);
+  const newestUnmuteRequest = latestRequest(visibleUnmuteRequests);
+  const requestAnnouncement = newestJoinRequest
+    ? `${newestJoinRequest.userData?.name || 'Guest'} is waiting to join`
+    : newestUnmuteRequest
+      ? `${newestUnmuteRequest.userData?.name || 'Participant'} is asking to unmute`
+      : '';
+  // Confirmation for actions that are hard to undo; routine moderation stays one click.
+  const [moderationConfirm, setModerationConfirm] = useState<
+    | { kind: 'remove' | 'transfer-host'; peerId: string; name: string }
+    | { kind: 'mute-all' }
+    | null
+  >(null);
   const notificationSounds = useMeetingSounds(roomId, {
     approved: joinStatus === 'approved', ready: rosterReady,
     moderator: isHost || coHosts.has(userId), selfId: userId,
@@ -828,8 +867,33 @@ export default function RoomPage() {
   };
 
   const copyRoomLink = () => {
-    const link = window.location.href;
-    navigator.clipboard.writeText(link);
+    void copyMeetingLinkWithFeedback(roomId);
+  };
+
+  useEffect(() => {
+    // A participant can leave while their confirmation is open; never act on a stale target.
+    if (moderationConfirm && moderationConfirm.kind !== 'mute-all' && !peers.some((peer) => peer.peerId === moderationConfirm.peerId)) {
+      setModerationConfirm(null);
+    }
+  }, [moderationConfirm, peers]);
+
+  // Confirmations opened from a menu item must return focus to the menu's trigger:
+  // the item itself is unmounted once the menu closes.
+  const confirmReturnFocusRef = useRef<HTMLElement | null>(null);
+  const openModerationConfirm = (value: NonNullable<typeof moderationConfirm>) => {
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const triggerId = active?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
+    confirmReturnFocusRef.current = (triggerId ? document.getElementById(triggerId) : null) || active;
+    setModerationConfirm(value);
+  };
+
+  const confirmModeration = () => {
+    const pending = moderationConfirm;
+    setModerationConfirm(null);
+    if (!pending) return;
+    if (pending.kind === 'mute-all') hostMuteAll();
+    else if (pending.kind === 'remove') removeParticipant(pending.peerId);
+    else transferHost(pending.peerId);
   };
 
   const handleBackgroundFile = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1068,6 +1132,50 @@ export default function RoomPage() {
     <OverlayPortalContext.Provider value={meetingRoot || undefined}>
     <div ref={setMeetingRoot} data-meeting-shell className={`dark relative h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden ${fullscreenControlsHidden ? 'cursor-none' : ''}`}>
       <MeetingPlayback />
+      {/* Rendered inside the meeting root so toasts stay visible in fullscreen. */}
+      <Toaster theme="dark" position="top-center" richColors closeButton />
+      <div role="status" aria-live="polite" className="sr-only" data-testid="request-announcement">{requestAnnouncement}</div>
+
+      <AlertDialog open={moderationConfirm !== null} onOpenChange={(open) => { if (!open) setModerationConfirm(null); }}>
+        <AlertDialogContent
+          className="max-w-md border-white/10 bg-[#0d1320] text-white shadow-2xl"
+          onCloseAutoFocus={(event) => {
+            const target = confirmReturnFocusRef.current;
+            confirmReturnFocusRef.current = null;
+            if (target?.isConnected) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+        >
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle className="text-white">
+              {moderationConfirm?.kind === 'remove'
+                ? `Remove ${moderationConfirm.name}?`
+                : moderationConfirm?.kind === 'transfer-host'
+                  ? `Make ${moderationConfirm.name} the host?`
+                  : 'Mute everyone else?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-6 text-white/60">
+              {moderationConfirm?.kind === 'remove'
+                ? `${moderationConfirm.name} will be disconnected from this meeting. If they try to rejoin, they will wait in the waiting room until the host admits them.`
+                : moderationConfirm?.kind === 'transfer-host'
+                  ? `You will become a co-host. Host-only controls, including ending the meeting for everyone, approving unmute requests and transferring the host role, move to ${moderationConfirm.name}.`
+                  : 'Everyone except you will be muted. They will need to ask the host before they can unmute.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={moderationConfirm?.kind === 'remove' ? 'bg-red-600 text-white hover:bg-red-500' : 'bg-primary hover:bg-primary/90'}
+              onClick={confirmModeration}
+            >
+              {moderationConfirm?.kind === 'remove' ? 'Remove' : moderationConfirm?.kind === 'transfer-host' ? 'Make host' : 'Mute everyone'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {joinStatus === 'approved' && ['recording', 'paused'].includes(recordingNotice?.status || '') ? (
         <div role="status" className="shrink-0 bg-red-950/80 px-4 py-2 text-center text-sm text-red-100">
           <Circle aria-hidden="true" className="mr-2 inline h-3 w-3 fill-red-400 text-red-400" />
@@ -1219,7 +1327,8 @@ export default function RoomPage() {
             variant="ghost"
             className="h-9 rounded-full border border-white/10 bg-white/5 px-3 hover:bg-white/10 hover:text-white"
             onClick={copyRoomLink}
-            title="Copy room link"
+            title="Copy meeting link"
+            aria-label="Copy meeting link"
           >
             <Copy className="w-4 h-4" />
           </Button>
@@ -1241,6 +1350,7 @@ export default function RoomPage() {
                 variant="ghost"
                 className="h-9 rounded-full border border-white/10 bg-white/5 px-3 hover:bg-white/10 hover:text-white"
                 title="Participants"
+                aria-label="Participants"
               >
                 <Users className="w-4 h-4" />
               </Button>
@@ -1273,14 +1383,14 @@ export default function RoomPage() {
                     className="h-9 flex-1 rounded-xl border-white/10 bg-white/[0.06] text-white/85 hover:bg-white/10 hover:text-white"
                     onClick={copyRoomLink}
                   >
-                    <UserPlus className="mr-2 h-4 w-4" /> Invite
+                    <UserPlus className="mr-2 h-4 w-4" /> Copy invite link
                   </Button>
                   {isModerator ? (
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-9 flex-1 rounded-xl border-white/10 bg-white/[0.06] text-white/85 hover:bg-white/10 hover:text-white"
-                      onClick={hostMuteAll}
+                      onClick={() => openModerationConfirm({ kind: 'mute-all' })}
                     >
                       <MicOff className="mr-2 h-4 w-4" /> Mute all
                     </Button>
@@ -1333,33 +1443,40 @@ export default function RoomPage() {
                       </div>
 
                       <div className="mt-3 space-y-2">
-                        {unmuteRequests.map((req) => (
-                          <div key={req.socketId} className="flex items-center justify-between">
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {req.userData?.name || 'Participant'}
-                              </p>
-                              <p className="text-xs text-white/35 truncate">{req.socketId}</p>
+                        {unmuteRequests.map((req) => {
+                          const name = req.userData?.name || 'Participant';
+                          return (
+                            <div key={req.socketId} className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate">{name}</p>
+                                <p className="text-xs text-white/50 truncate">
+                                  Muted by host · {describeRequestTime(requestSeenAt[`unmute:${req.socketId}`])}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                  size="sm"
+                                  className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
+                                  onClick={() => approveUnmute(req.socketId)}
+                                  aria-label={`Allow ${name} to unmute`}
+                                  title={`Allow ${name} to unmute`}
+                                >
+                                  <Mic className="h-4 w-4" aria-hidden="true" /> Allow
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
+                                  onClick={() => denyUnmute(req.socketId)}
+                                  aria-label={`Keep ${name} muted`}
+                                  title={`Keep ${name} muted`}
+                                >
+                                  <MicOff className="h-4 w-4" aria-hidden="true" /> Keep muted
+                                </Button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                className="rounded-full bg-primary px-3 hover:bg-primary/90"
-                                onClick={() => approveUnmute(req.socketId)}
-                              >
-                                <UserCheck className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="rounded-full border-white/10 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"
-                                onClick={() => denyUnmute(req.socketId)}
-                              >
-                                <UserX className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </Card>
                   ) : null}
@@ -1378,39 +1495,47 @@ export default function RoomPage() {
                           variant="outline"
                           className="rounded-full border-white/10 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"
                           onClick={approveAll}
+                          aria-label={`Admit all ${pendingRequests.length} waiting`}
                         >
-                          Accept all
+                          Admit all
                         </Button>
                       </div>
 
                       <div className="mt-3 space-y-2">
-                        {pendingRequests.map((req) => (
-                          <div key={req.socketId} className="flex items-center justify-between">
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {req.userData?.name || 'Guest'}
-                              </p>
-                              <p className="text-xs text-white/35 truncate">{req.socketId}</p>
+                        {pendingRequests.map((req) => {
+                          const name = req.userData?.name || 'Guest';
+                          return (
+                            <div key={req.socketId} className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate">{name}</p>
+                                <p className="text-xs text-white/50 truncate">
+                                  {describeRequestTime(requestSeenAt[`join:${req.socketId}`])}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                  size="sm"
+                                  className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
+                                  onClick={() => approveJoin(req.socketId)}
+                                  aria-label={`Admit ${name}`}
+                                  title={`Admit ${name}`}
+                                >
+                                  <UserCheck className="h-4 w-4" aria-hidden="true" /> Admit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
+                                  onClick={() => denyJoin(req.socketId)}
+                                  aria-label={`Deny ${name}`}
+                                  title={`Deny ${name}`}
+                                >
+                                  <UserX className="h-4 w-4" aria-hidden="true" /> Deny
+                                </Button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                className="rounded-full bg-primary px-3 hover:bg-primary/90"
-                                onClick={() => approveJoin(req.socketId)}
-                              >
-                                <UserCheck className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="rounded-full border-white/10 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"
-                                onClick={() => denyJoin(req.socketId)}
-                              >
-                                <UserX className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </Card>
                   ) : null}
@@ -1499,7 +1624,7 @@ export default function RoomPage() {
                         {isModerator ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white" title="Participant actions">
+                              <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white" title="Participant actions" aria-label={`Participant actions for ${p.userData?.name || 'Participant'}`}>
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -1522,7 +1647,6 @@ export default function RoomPage() {
                               ) : null}
                               <DropdownMenuItem onSelect={() => hostMute(p.peerId)}><MicOff className="h-4 w-4" /> Mute participant</DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => hostStopVideo(p.peerId)}><VideoOff className="h-4 w-4" /> Stop video</DropdownMenuItem>
-                              {isHost ? <DropdownMenuItem onSelect={() => transferHost(p.peerId)}><Crown className="h-4 w-4" /> Make host</DropdownMenuItem> : null}
                               {isHost ? (
                                 <DropdownMenuItem onSelect={() => coHosts.has(p.userId || '') ? demoteFromCoHost(p.peerId) : promoteToCoHost(p.peerId)}>
                                   {coHosts.has(p.userId || '') ? <ShieldOff className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
@@ -1530,7 +1654,12 @@ export default function RoomPage() {
                                 </DropdownMenuItem>
                               ) : null}
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-red-400 focus:text-red-300" onSelect={() => removeParticipant(p.peerId)}><UserMinus className="h-4 w-4" /> Remove from meeting</DropdownMenuItem>
+                              {isHost ? (
+                                <DropdownMenuItem onSelect={() => openModerationConfirm({ kind: 'transfer-host', peerId: p.peerId, name: p.userData?.name || 'Participant' })}>
+                                  <Crown className="h-4 w-4" /> Make host…
+                                </DropdownMenuItem>
+                              ) : null}
+                              <DropdownMenuItem className="text-red-400 focus:text-red-300" onSelect={() => openModerationConfirm({ kind: 'remove', peerId: p.peerId, name: p.userData?.name || 'Participant' })}><UserMinus className="h-4 w-4" /> Remove from meeting…</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         ) : null}
@@ -1589,6 +1718,59 @@ export default function RoomPage() {
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Main Video Area */}
         <div className={`relative flex min-h-0 flex-1 items-stretch justify-start gap-3 overflow-hidden ${singleParticipantStage ? 'p-0' : 'p-3 sm:p-4'} ${activePinnedId && effectiveLayoutMode === 'sidebar' ? 'flex-row' : 'flex-col'}`}>
+            {(newestJoinRequest || newestUnmuteRequest) && activeSidebarTab !== 'participants' ? (() => {
+              const joinName = newestJoinRequest?.userData?.name || 'Guest';
+              const unmuteName = newestUnmuteRequest?.userData?.name || 'Participant';
+              const name = newestJoinRequest ? joinName : unmuteName;
+              const others = waiting.total - 1;
+              return (
+                <div className={`pointer-events-none absolute inset-x-0 z-[70] flex justify-center px-3 ${autoHideControls ? 'bottom-28' : 'bottom-3'} ${activeSidebarTab === 'chat' ? 'max-md:hidden' : ''}`}>
+                  <div
+                    role="region"
+                    aria-label="Waiting requests"
+                    data-testid="request-banner"
+                    className="pointer-events-auto flex w-full max-w-lg flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/10 bg-slate-950/95 p-3 text-white shadow-2xl backdrop-blur-xl sm:flex-nowrap"
+                  >
+                    <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-cyan-700 text-sm font-semibold">
+                      {name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="truncate text-xs text-white/55">
+                        {newestJoinRequest ? 'Wants to join' : 'Asking to unmute'}
+                        {others > 0 ? ` · ${others} more waiting` : ''}
+                      </p>
+                    </div>
+                    <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
+                      {newestJoinRequest ? (
+                        <>
+                          <Button size="sm" className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveJoin(newestJoinRequest.socketId)} aria-label={`Admit ${joinName}`}>
+                            <UserCheck className="h-4 w-4" aria-hidden="true" /> Admit
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyJoin(newestJoinRequest.socketId)} aria-label={`Deny ${joinName}`}>
+                            Deny
+                          </Button>
+                        </>
+                      ) : newestUnmuteRequest ? (
+                        <>
+                          <Button size="sm" className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveUnmute(newestUnmuteRequest.socketId)} aria-label={`Allow ${unmuteName} to unmute`}>
+                            <Mic className="h-4 w-4" aria-hidden="true" /> Allow
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyUnmute(newestUnmuteRequest.socketId)} aria-label={`Keep ${unmuteName} muted`}>
+                            Keep muted
+                          </Button>
+                        </>
+                      ) : null}
+                      {others > 0 ? (
+                        <Button size="sm" variant="ghost" className="h-9 rounded-full px-3 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setActiveSidebarTab('participants')}>
+                          View all
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            })() : null}
             {joinStatus !== 'approved' && !needsName && (
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-xl">
                 <div className="max-w-4xl w-full flex flex-col md:flex-row gap-8 items-center justify-center p-8">
@@ -2445,16 +2627,21 @@ export default function RoomPage() {
               variant={activeSidebarTab === 'participants' ? 'default' : 'outline'}
               className={activeSidebarTab === 'participants' ? 'relative hidden h-11 w-11 rounded-full bg-primary px-0 hover:bg-primary/90 sm:flex' : 'relative hidden h-11 w-11 rounded-full border-0 bg-white/10 px-0 text-white/80 hover:bg-white/20 hover:text-white sm:flex'}
               title="Participants"
+              aria-label={`Participants, ${participantCount} in meeting${waiting.total ? `, ${waiting.text}` : ''}`}
             >
               <Users className="h-5 w-5" />
-              <span className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-slate-950 shadow-sm ring-2 ring-slate-950">{participantCount}</span>
+              {waiting.total > 0 ? (
+                <span aria-hidden="true" data-testid="participants-waiting-badge" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white shadow-sm ring-2 ring-slate-950">{waiting.total > 99 ? '99+' : waiting.total}</span>
+              ) : (
+                <span aria-hidden="true" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-slate-950 shadow-sm ring-2 ring-slate-950">{participantCount}</span>
+              )}
             </Button>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="lg" variant="outline" className="relative h-11 w-11 rounded-full border-0 bg-white/10 px-0 text-white/80 hover:bg-white/20 hover:text-white" title="More meeting options" aria-label={unreadChatCount ? `More meeting options, ${unreadChatCount} unread chat messages` : 'More meeting options'}>
+                <Button size="lg" variant="outline" className="relative h-11 w-11 rounded-full border-0 bg-white/10 px-0 text-white/80 hover:bg-white/20 hover:text-white" title="More meeting options" aria-label={['More meeting options', waiting.total ? waiting.text : '', unreadChatCount ? `${unreadChatCount} unread chat messages` : ''].filter(Boolean).join(', ')}>
                   <MoreHorizontal className="h-5 w-5" />
-                  {unreadChatCount > 0 ? <span aria-hidden="true" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white shadow-sm ring-2 ring-slate-950 sm:hidden">{unreadChatCount > 99 ? '99+' : unreadChatCount}</span> : null}
+                  {waiting.total > 0 || unreadChatCount > 0 ? <span aria-hidden="true" className="absolute right-0.5 top-0.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white shadow-sm ring-2 ring-slate-950 sm:hidden">{(() => { const count = waiting.total || unreadChatCount; return count > 99 ? '99+' : count; })()}</span> : null}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" sideOffset={10} className="w-56">
@@ -2486,7 +2673,7 @@ export default function RoomPage() {
                 }}><VideoIcon className="h-4 w-4" /> Video options</DropdownMenuItem>
                 <DropdownMenuItem className="lg:hidden" onSelect={isHandRaised ? lowerHand : raiseHand}><Hand className="h-4 w-4" /> {isHandRaised ? 'Lower hand' : 'Raise hand'}</DropdownMenuItem>
                 <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('chat')}><MessageSquare className="h-4 w-4" /> Open chat {unreadChatCount > 0 ? `(${unreadChatCount > 99 ? '99+' : unreadChatCount} unread)` : ''}</DropdownMenuItem>
-                <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Participants ({participantCount})</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Participants ({participantCount}){waiting.total ? <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">{waiting.total} waiting</span> : null}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void toggleFullscreen()}>
                   {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                   {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -2522,7 +2709,7 @@ export default function RoomPage() {
                   <>
                     <DropdownMenuSeparator className="lg:hidden" />
                     <DropdownMenuLabel className="lg:hidden">{isHost ? 'Host and recording' : 'Moderator controls'}</DropdownMenuLabel>
-                    <DropdownMenuItem className="lg:hidden" onSelect={() => hostMuteAll()}><MicOff className="h-4 w-4" /> Mute everyone</DropdownMenuItem>
+                    <DropdownMenuItem className="lg:hidden" onSelect={() => openModerationConfirm({ kind: 'mute-all' })}><MicOff className="h-4 w-4" /> Mute everyone…</DropdownMenuItem>
                     <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Manage participants</DropdownMenuItem>
                     {isHost ? (
                       <>
@@ -2554,7 +2741,7 @@ export default function RoomPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" sideOffset={10} className="w-56">
                    <DropdownMenuLabel>{isHost ? 'Host controls' : 'Moderator controls'}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => hostMuteAll()}><MicOff className="h-4 w-4" /> Mute everyone</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openModerationConfirm({ kind: 'mute-all' })}><MicOff className="h-4 w-4" /> Mute everyone…</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Manage participants</DropdownMenuItem>
                    {isHost ? (
                      <DropdownMenuItem onSelect={() => setMeetingLocked(!isMeetingLocked)}>

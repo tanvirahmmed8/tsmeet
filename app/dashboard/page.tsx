@@ -9,6 +9,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { UserSidebar, UserSidebarHeader } from '@/components/dashboard/user-sidebar';
 import { APP_NAME } from '@/lib/appConfig';
+import { Toaster } from '@/components/ui/sonner';
+import { copyMeetingLinkWithFeedback } from '@/components/meeting/copy-meeting-link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
@@ -174,8 +176,7 @@ export default function DashboardPage() {
   };
 
   const copyRoomLink = (roomId: string) => {
-    const link = `${window.location.origin}/room/${roomId}`;
-    navigator.clipboard.writeText(link);
+    void copyMeetingLinkWithFeedback(roomId);
   };
 
   const handleLogout = async () => {
@@ -198,6 +199,7 @@ export default function DashboardPage() {
       activeRoomCount={activeRooms.length}
       onLogout={handleLogout}
     >
+      <Toaster position="top-center" richColors closeButton />
       <UserSidebarHeader />
 
       {error && (
@@ -386,7 +388,8 @@ export default function DashboardPage() {
                                 variant="ghost"
                                 className="rounded-xl"
                                 onClick={() => copyRoomLink(room.id)}
-                                title="Copy room link"
+                                title="Copy meeting link"
+                                aria-label={`Copy meeting link for ${room.title || 'room'}`}
                               >
                                 <LinkIcon className="w-4 h-4" />
                               </Button>
