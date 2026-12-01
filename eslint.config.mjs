@@ -13,7 +13,7 @@ const config = [
       'react/no-unescaped-entities': 'off',
     },
   },
-  { ignores: ['.next/**', 'coverage/**', 'server/storage/**'] },
+  { ignores: ['.next/**', 'coverage/**', 'server/storage/**', 'public/mediapipe/**'] },
 ];
 
 export default config;

@@ -7,8 +7,8 @@
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "next dev -p 3001",
-    "build": "next build",
+    "dev": "node scripts/copy-mediapipe-assets.cjs && next dev -p 3001",
+    "build": "node scripts/copy-mediapipe-assets.cjs && next build",
     "start": "next start -p 3001",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server/tsconfig.json",
