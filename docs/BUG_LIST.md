@@ -105,8 +105,8 @@ Execution plan: [BUG_FIXING_MILESTONES.md](BUG_FIXING_MILESTONES.md) — প্�
 
 - [ ] **GAP-01 — Virtual background যোগ করা যায় না**
   - Report: virtual background add করা যাচ্ছে না।
-  - Known project context: virtual backgrounds implemented নয়; package থাকা feature implemented হওয়ার প্রমাণ নয়।
-  - Next step: feature request হিসেবে scope নির্ধারণ; implementation হলে supported device/browser-এ background apply/remove পরীক্ষা।
+  - Current code: blur/image processor ও upload control আছে; image-selection race এবং camera-track replacement handling সংশোধন করা হয়েছে। Supported browser-এ বাস্তব blur/image output ও performance এখনো retest করা হয়নি।
+  - Next step: desktop Chrome/Edge এবং iPhone Safari-তে camera toggle, image upload, None reset, device switch ও reconnect পরীক্ষা; unsupported browser feedback verify।
 
 - [ ] **GAP-02 — Host-controlled spotlight missing**
   - Report: shared spotlight option নেই।

@@ -18,6 +18,7 @@ import {
 } from 'livekit-client';
 import { io, type Socket } from 'socket.io-client';
 import type { BackgroundProcessorWrapper } from '@livekit/track-processors';
+import { BackgroundEffectManager, type BackgroundEffectOptions } from '@/lib/backgroundEffect';
 import { evaluateNetworkSample, type NetworkAdaptationState, type NetworkTier } from '@/lib/mediaNetworkPolicy';
 import { mergeMeetingParticipants } from '@/lib/meetingParticipants';
 import {
@@ -120,7 +121,10 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const signalingParticipantsRef = useRef<Map<string, SignalingParticipant>>(new Map());
   const hasSignalingSnapshotRef = useRef(false);
   const qualityOverridesRef = useRef<Map<string, VideoQuality | 'off'>>(new Map());
-  const backgroundProcessorRef = useRef<BackgroundProcessorWrapper | null>(null);
+  const backgroundEffectsRef = useRef<BackgroundEffectManager<LocalVideoTrack, BackgroundProcessorWrapper> | null>(null);
+  const backgroundRequestRef = useRef(0);
+  const desiredBackgroundRef = useRef<{ mode: BackgroundMode; imagePath: string | null }>({ mode: 'none', imagePath: null });
+  const applyBackgroundRef = useRef<(mode: BackgroundMode, imagePath?: string | null) => Promise<void>>(async () => undefined);
   const previewAudioRef = useRef<LocalAudioTrack | null>(null);
   const previewVideoRef = useRef<LocalVideoTrack | null>(null);
   const microphoneBusyRef = useRef(false);
@@ -363,7 +367,12 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       syncLocalStream(room.localParticipant);
     });
     room.on(RoomEvent.Reconnecting, () => setError('Reconnecting media…'));
-    room.on(RoomEvent.Reconnected, () => setError(null));
+    room.on(RoomEvent.Reconnected, () => {
+      setError(null);
+      if (cameraWantedRef.current && desiredBackgroundRef.current.mode !== 'none') {
+        void applyBackgroundRef.current(desiredBackgroundRef.current.mode, desiredBackgroundRef.current.imagePath);
+      }
+    });
     room.on(RoomEvent.Disconnected, () => {
       if (roomRef.current !== room) return;
       syncRemoteParticipants();
@@ -427,6 +436,9 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     ]);
     if (roomRef.current !== room) return;
     syncLocalStream(room.localParticipant);
+    if (cameraWantedRef.current && desiredBackgroundRef.current.mode !== 'none') {
+      await applyBackgroundRef.current(desiredBackgroundRef.current.mode, desiredBackgroundRef.current.imagePath);
+    }
     if (results.some((result) => result.status === 'rejected')) {
       setError('A camera or microphone could not start. Use its button to allow access and retry.');
     }
@@ -573,34 +585,47 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   }, [config.enabled, roomId]);
 
   const applyBackground = useCallback(async (mode: BackgroundMode, imagePath?: string | null) => {
-    const publication = roomRef.current?.localParticipant.getTrackPublication(Track.Source.Camera);
-    const track = publication?.track;
-    if (!(track instanceof LocalVideoTrack)) return;
+    const request = ++backgroundRequestRef.current;
     try {
-      if (mode === 'none') {
-        await track.stopProcessor();
-        backgroundProcessorRef.current = null;
-      } else {
+      if (mode === 'image' && !imagePath) throw new Error('Choose a background image first');
+      let manager = backgroundEffectsRef.current;
+      if (mode !== 'none') {
         const { BackgroundProcessor, supportsBackgroundProcessors } = await import('@livekit/track-processors');
         if (!supportsBackgroundProcessors()) throw new Error('Background effects are unavailable in this browser');
-        const options = mode === 'blur'
-          ? { mode: 'background-blur' as const, blurRadius: 12 }
-          : { mode: 'virtual-background' as const, imagePath: imagePath || '' };
-        if (mode === 'image' && !imagePath) throw new Error('Choose a background image first');
-        if (backgroundProcessorRef.current) {
-          await backgroundProcessorRef.current.switchTo(options);
-        } else {
-          const processor = BackgroundProcessor(options);
-          await track.setProcessor(processor);
-          backgroundProcessorRef.current = processor;
+        if (!manager) {
+          manager = new BackgroundEffectManager<LocalVideoTrack, BackgroundProcessorWrapper>({
+            create: BackgroundProcessor,
+            attach: (track, processor) => track.setProcessor(processor),
+            switchTo: (processor, options) => processor.switchTo(options),
+            isAttached: (track, processor) => track.getProcessor() === processor,
+          });
+          backgroundEffectsRef.current = manager;
         }
       }
+      if (request !== backgroundRequestRef.current) return;
+      const track = roomRef.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+        || previewVideoRef.current;
+      const options: BackgroundEffectOptions = mode === 'none'
+        ? { mode: 'disabled' }
+        : mode === 'blur'
+          ? { mode: 'background-blur', blurRadius: 12 }
+          : { mode: 'virtual-background', imagePath: imagePath! };
+      if (track instanceof LocalVideoTrack && manager) await manager.apply(track, options);
+      if (request !== backgroundRequestRef.current) return;
+      desiredBackgroundRef.current = { mode, imagePath: mode === 'image' ? imagePath! : null };
       setBackgroundModeState(mode);
+      setError(null);
       syncLocalStream();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to apply background effect');
+      if (request === backgroundRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : 'Unable to apply background effect');
+      }
     }
   }, [syncLocalStream]);
+
+  useEffect(() => {
+    applyBackgroundRef.current = applyBackground;
+  }, [applyBackground]);
 
   useEffect(() => {
     const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
@@ -634,6 +659,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
 
   const disconnectMedia = useCallback(() => {
     mediaGenerationRef.current += 1;
+    backgroundRequestRef.current += 1;
+    backgroundEffectsRef.current?.reset();
     approvedRef.current = false;
     previewAudioRef.current?.stop(); previewAudioRef.current = null;
     previewVideoRef.current?.stop(); previewVideoRef.current = null;
@@ -922,7 +949,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   }, [applyBackground, backgroundImage]);
   const setBackgroundImage = useCallback((imagePath: string | null) => {
     setBackgroundImageState(imagePath);
-    if (backgroundMode === 'image' && imagePath) void applyBackground('image', imagePath);
+    if (imagePath) void applyBackground('image', imagePath);
+    else if (backgroundMode === 'image') void applyBackground('none');
   }, [applyBackground, backgroundMode]);
   const switchCameraInput = useCallback(async (deviceId: string) => {
     try { await roomRef.current?.switchActiveDevice('videoinput', deviceId); syncLocalStream(); setError(null); }

@@ -165,6 +165,13 @@ The toolbar along the bottom holds your main controls.
 | Fullscreen | Expand the meeting to fill your screen |
 | Leave | Leave the meeting (the meeting continues for everyone else) |
 
+**Background effects.** Open the camera options and choose **Backgrounds and
+effects → Blur** or **Image**. Upload an image when prompted; **None** removes
+the effect. A choice made while the camera is off applies when the camera starts.
+Effects require browser video-processing support; if unavailable, the meeting
+shows an error and leaves the camera usable without an effect. Image/blur output
+and performance still need real-device testing, especially on iPhone Safari.
+
 **Layouts.** Use the view switcher (labelled *Gallery view*) to change how tiles
 are arranged:
 

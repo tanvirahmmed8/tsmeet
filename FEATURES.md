@@ -29,6 +29,7 @@ Legend: **Available** — shipped and covered by the default stack ·
 | Hide your own tile | Available | Local only; others still see you |
 | Screen sharing | Implemented; browser/device retest pending | Tab, window, or entire screen with local presenter preview and browser-stop state sync |
 | Screen share with system audio | Implemented; browser-dependent | Direct share action delegates audio on/off choice to the browser dialog |
+| Virtual background blur and image | Implemented; real-device retest pending | LiveKit local-camera processor on browsers that support the required video APIs; image upload, None reset, camera replacement and reconnect handling. Unsupported browsers show an error. Processor model/WASM assets currently load from third-party hosts |
 | Adaptive video quality | Available | Reacts to measured network conditions |
 | Low-data mode | Available | For constrained connections |
 | In-meeting chat | Implemented; production/device retest pending | Room-scoped Socket.IO server echo with admitted sender identity, acknowledgement/error feedback and bounded live history; no offline replay or persistent history |
@@ -186,6 +187,6 @@ Stated plainly so nobody plans around them:
   schedules; sending is not wired up)
 - Rescheduling an existing booking (`allowRescheduling` is accepted but the flow
   is not built)
-- Breakout rooms, live captions, transcription, virtual backgrounds
+- Breakout rooms, live captions, transcription
 - Multiple backend replicas / horizontal API scaling
 - Splitting one meeting across several SFU nodes

@@ -15,6 +15,7 @@ import { useMeetingSounds } from '@/hooks/useMeetingSounds';
 import { SOUND_LABELS, type MeetingSound } from '@/lib/meetingSounds';
 import { Input } from '@/components/ui/input';
 import { APP_NAME } from '@/lib/appConfig';
+import { resolveBackgroundSelection, type BackgroundMode } from '@/lib/backgroundSelection';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -754,7 +755,6 @@ export default function RoomPage() {
       const result = typeof reader.result === 'string' ? reader.result : null;
       if (result) {
         setBackgroundImage(result);
-        setBackgroundMode('image');
       }
     };
     reader.readAsDataURL(file);
@@ -762,10 +762,12 @@ export default function RoomPage() {
   };
 
   const handleBackgroundModeChange = (value: string) => {
-    if (value === 'image' && !backgroundImage) {
+    const selection = resolveBackgroundSelection(value as BackgroundMode, backgroundImage);
+    if (selection.kind === 'pick-image') {
       bgFileInputRef.current?.click();
+      return;
     }
-    setBackgroundMode(value as 'none' | 'blur' | 'image');
+    setBackgroundMode(selection.mode);
   };
 
   const handleMicrophoneSelect = async (deviceId: string) => {
@@ -2104,7 +2106,6 @@ export default function RoomPage() {
                   <DropdownMenuItem
                     onSelect={() => {
                       setBackgroundImage(null);
-                      setBackgroundMode('none');
                     }}
                   >
                     Clear background image

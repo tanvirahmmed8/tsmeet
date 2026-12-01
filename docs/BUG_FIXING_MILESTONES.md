@@ -238,9 +238,9 @@ Status: Local implementation complete; deployment and multi-browser acceptance p
 
 ### M17 — GAP-01: Virtual backgrounds
 
-Status: Not started. Estimate: **13–25 h**.
+Status: In progress — source defects addressed; real-device verification and deployment pending. Estimate: **13–25 h**.
 
-- [ ] **Step 1 — Verify (2–4 h):** বর্তমানে unimplemented feature হিসেবে baseline confirm; supported browser/device, processor compatibility ও performance prototype; Safari fallback ঠিক করা। ফলাফলে classification, reproduction steps, local/server difference ও evidence লিখতে হবে।
+- [ ] **Step 1 — Verify (2–4 h):** Blur/image UI ও LiveKit processor wiring source-এ পাওয়া গেছে; image selection-এ stale state এবং camera-track replacement-এ stale processor ref নিশ্চিত। Local unit regression test আছে, কিন্তু real camera output, performance, Safari এবং server deployment verification বাকি। ফলাফলে reproduction steps ও device/browser evidence লিখতে হবে।
 - [ ] **Step 2 — Fix (8–16 h):** Agreed supported devices-এর জন্য blur/image background, remove/reset ও processor cleanup implement; unsupported device feedback। Relevant regression test ও local checks চালিয়ে result লিখতে হবে।
 - [ ] **Step 3 — Local commit → server commands → retest (3–5 h):** নিচের release procedure অনুযায়ী scoped commit/push commands, প্রয়োজনীয় native server deployment/restart commands এবং rollback instructions দিতে হবে। Commit/build deployed হয়েছে confirm করে test: Camera toggle, switching, reconnect ও দীর্ঘ call-এ processing ঠিক; real iPhone Safari support/performance test; limitations documented। Result ও commit reference record হলে step complete।
 
