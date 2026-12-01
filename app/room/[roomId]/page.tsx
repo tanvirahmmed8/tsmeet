@@ -16,6 +16,7 @@ import { SOUND_LABELS, type MeetingSound } from '@/lib/meetingSounds';
 import { Input } from '@/components/ui/input';
 import { APP_NAME } from '@/lib/appConfig';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Dialog,
   DialogContent,
@@ -977,7 +978,7 @@ export default function RoomPage() {
   return (
     <MeetingMediaBoundary room={livekitRoom}>
     <OverlayPortalContext.Provider value={meetingRoot || undefined}>
-    <div ref={setMeetingRoot} data-meeting-shell className="h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden">
+    <div ref={setMeetingRoot} data-meeting-shell className="dark h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden">
       <MeetingPlayback />
       {joinStatus === 'approved' && ['recording', 'paused'].includes(recordingNotice?.status || '') ? (
         <div role="status" className="shrink-0 bg-red-950/80 px-4 py-2 text-center text-sm text-red-100">
@@ -1996,8 +1997,30 @@ export default function RoomPage() {
       {/* Control Bar */}
       <div className="relative z-[100] shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent"></div>
-        {videoSettingsOpen ? (
-          <div role="dialog" aria-label="Video settings" className="absolute bottom-[calc(100%+0.75rem)] left-1/2 z-[120] flex max-h-[min(560px,calc(100dvh-96px))] w-[min(340px,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/98 p-3 shadow-2xl backdrop-blur-xl">
+        <Popover open={videoSettingsOpen} onOpenChange={(open) => {
+          setVideoSettingsOpen(open);
+          if (open) setAudioSettingsOpen(false);
+        }}>
+          <PopoverContent
+            side="top"
+            align="center"
+            sideOffset={10}
+            role="dialog"
+            aria-label="Video settings"
+            onPointerDownOutside={(event) => {
+              const target = event.target;
+              if (target instanceof Element && (target.closest('[data-slot="dropdown-menu-content"]') || target.closest('[data-slot="dropdown-menu-trigger"]'))) {
+                event.preventDefault();
+              }
+            }}
+            onFocusOutside={(event) => {
+              const target = event.target;
+              if (target instanceof Element && (target.closest('[data-slot="dropdown-menu-content"]') || target.closest('[data-slot="dropdown-menu-trigger"]'))) {
+                event.preventDefault();
+              }
+            }}
+            className="flex max-h-[min(560px,calc(100dvh-96px))] w-[min(340px,calc(100vw-24px))] flex-col gap-2 overflow-y-auto rounded-2xl border-white/10 bg-popover p-3 shadow-2xl backdrop-blur-xl"
+          >
             <div className="flex items-center justify-between px-1 pb-1">
               <div>
                 <p className="text-sm font-semibold">Video options</p>
@@ -2065,7 +2088,7 @@ export default function RoomPage() {
                   <Sparkles className="mr-2 h-4 w-4" /> Backgrounds and effects
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="center">
+              <DropdownMenuContent side="top" align="start" sideOffset={10}>
                 <DropdownMenuLabel>Background</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={backgroundMode} onValueChange={handleBackgroundModeChange}>
                   <DropdownMenuRadioItem value="none">None</DropdownMenuRadioItem>
@@ -2090,108 +2113,7 @@ export default function RoomPage() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-          </div>
-        ) : null}
-
-        {audioSettingsOpen ? (
-          <div role="dialog" aria-label="Audio settings" className="absolute bottom-[calc(100%+0.75rem)] left-1/2 z-[120] w-[min(390px,calc(100vw-24px))] max-h-[min(560px,calc(100dvh-96px))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/98 p-2 text-white shadow-2xl backdrop-blur-xl">
-            <div className="flex items-center justify-between px-3 py-2">
-              <div>
-                <p className="text-sm font-semibold">Audio</p>
-                <p className="text-xs text-white/45">Choose your microphone and speaker</p>
-              </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8 rounded-full text-white/55 hover:bg-white/10 hover:text-white"
-                onClick={() => setAudioSettingsOpen(false)}
-                title="Close audio menu"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <div className="border-t border-white/10 px-1 pt-2">
-              <p className="px-2 pb-1 text-xs font-semibold text-white/60">Select a Microphone</p>
-              <div role="group" aria-label="Select a microphone" className="space-y-0.5">
-                {microphoneDevices.filter((device) => device.deviceId !== 'default').map((device) => {
-                  const selected = selectedMicrophoneId === device.deviceId;
-                  return (
-                    <button
-                      key={device.deviceId}
-                      type="button"
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/10"
-                      onClick={() => void handleMicrophoneSelect(device.deviceId)}
-                      title={device.label || 'Microphone'}
-                    >
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected ? <Check className="h-4 w-4" /> : null}</span>
-                      <Mic className="h-4 w-4 shrink-0 text-white/65" />
-                      <span className="min-w-0 flex-1 truncate">{device.label || `Microphone ${device.deviceId.slice(0, 6)}`}</span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/10"
-                  onClick={() => void handleMicrophoneSelect('default')}
-                >
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selectedMicrophoneId === 'default' ? <Check className="h-4 w-4" /> : null}</span>
-                  <Mic className="h-4 w-4 shrink-0 text-white/65" />
-                  <span className="min-w-0 flex-1 truncate">Same as System</span>
-                </button>
-                {microphoneDevices.length === 0 ? (
-                  <p className="px-2 py-2 text-xs text-white/50">No microphone detected. Check browser permissions.</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="mt-2 border-t border-white/10 px-1 pt-2">
-              <p className="px-2 pb-1 text-xs font-semibold text-white/60">Select a Speaker</p>
-              <div role="group" aria-label="Select a speaker" className="space-y-0.5">
-                {speakerDevices.filter((device) => device.deviceId !== 'default').map((device) => {
-                  const selected = selectedSpeakerId === device.deviceId;
-                  return (
-                    <button
-                      key={device.deviceId}
-                      type="button"
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/10"
-                      onClick={() => void handleSpeakerSelect(device.deviceId)}
-                      title={device.label || 'Speaker'}
-                    >
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected ? <Check className="h-4 w-4" /> : null}</span>
-                      <Volume2 className="h-4 w-4 shrink-0 text-white/65" />
-                      <span className="min-w-0 flex-1 truncate">{device.label || `Speaker ${device.deviceId.slice(0, 6)}`}</span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/10"
-                  onClick={() => void handleSpeakerSelect('default')}
-                >
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selectedSpeakerId === 'default' ? <Check className="h-4 w-4" /> : null}</span>
-                  <Volume2 className="h-4 w-4 shrink-0 text-white/65" />
-                  <span className="min-w-0 flex-1 truncate">Same as System</span>
-                </button>
-                {speakerDevices.length === 0 ? (
-                  <p className="px-2 py-2 text-xs text-white/50">Speaker selection is not available in this browser.</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="mt-2 border-t border-white/10 pt-1">
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white"
-                onClick={() => setAudioSettingsOpen(false)}
-                aria-label="Close audio settings"
-              >
-                <ChevronDown className="h-4 w-4 text-white/65" />
-                <span>Done</span>
-              </button>
-            </div>
-          </div>
-        ) : null}
+          </PopoverContent>
 
         {(audioSettingsError || videoSettingsError || recordingError) ? (
           <div className="mx-auto mb-3 w-full max-w-4xl">
@@ -2215,7 +2137,12 @@ export default function RoomPage() {
 
         <div className="mx-auto flex min-w-0 w-full max-w-7xl flex-nowrap items-center justify-between gap-1 overflow-x-auto overflow-y-visible sm:justify-center sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex shrink-0 items-center gap-1">
-            <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
+            <Popover open={audioSettingsOpen} onOpenChange={(open) => {
+              setAudioSettingsOpen(open);
+              if (open) setVideoSettingsOpen(false);
+            }}>
+              <PopoverAnchor asChild>
+                <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
               <Button
             onClick={toggleMicrophone}
             size="lg"
@@ -2227,10 +2154,10 @@ export default function RoomPage() {
               >
                 {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
               </Button>
-              <Button
+              <PopoverTrigger asChild>
+                <Button
                 onClick={() => {
                   setVideoSettingsOpen(false);
-                  setAudioSettingsOpen((current) => !current);
                 }}
                 size="lg"
                 variant="outline"
@@ -2240,8 +2167,93 @@ export default function RoomPage() {
                 aria-expanded={audioSettingsOpen}
               >
                 {audioSettingsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-              </Button>
-            </div>
+                </Button>
+              </PopoverTrigger>
+                </div>
+              </PopoverAnchor>
+
+              <PopoverContent
+                side="top"
+                align="start"
+                sideOffset={10}
+                role="dialog"
+                aria-label="Audio settings"
+                onPointerDownOutside={(event) => {
+                  const target = event.target;
+                  if (target instanceof Element && (target.closest('[data-slot="dropdown-menu-content"]') || target.closest('[data-slot="dropdown-menu-trigger"]'))) {
+                    event.preventDefault();
+                  }
+                }}
+                onFocusOutside={(event) => {
+                  const target = event.target;
+                  if (target instanceof Element && (target.closest('[data-slot="dropdown-menu-content"]') || target.closest('[data-slot="dropdown-menu-trigger"]'))) {
+                    event.preventDefault();
+                  }
+                }}
+                className="w-[min(390px,calc(100vw-24px))] max-h-[min(560px,calc(100dvh-96px))] overflow-y-auto rounded-2xl border-white/10 bg-popover p-2 shadow-2xl"
+              >
+                <div className="flex items-center justify-between px-3 py-2">
+                  <div>
+                    <p className="text-sm font-semibold">Audio</p>
+                    <p className="text-xs text-muted-foreground">Choose your microphone and speaker</p>
+                  </div>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-white/10 hover:text-foreground" onClick={() => setAudioSettingsOpen(false)} title="Close audio menu">
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                <div className="border-t border-border px-1 pt-2">
+                  <p className="px-2 pb-1 text-xs font-semibold text-muted-foreground">Select a Microphone</p>
+                  <div role="group" aria-label="Select a microphone" className="space-y-0.5">
+                    {microphoneDevices.filter((device) => device.deviceId !== 'default').map((device) => {
+                      const selected = selectedMicrophoneId === device.deviceId;
+                      return (
+                        <button key={device.deviceId} type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground" onClick={() => void handleMicrophoneSelect(device.deviceId)} title={device.label || 'Microphone'}>
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected ? <Check className="h-4 w-4" /> : null}</span>
+                          <Mic className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 truncate">{device.label || `Microphone ${device.deviceId.slice(0, 6)}`}</span>
+                        </button>
+                      );
+                    })}
+                    <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground" onClick={() => void handleMicrophoneSelect('default')}>
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selectedMicrophoneId === 'default' ? <Check className="h-4 w-4" /> : null}</span>
+                      <Mic className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">Same as System</span>
+                    </button>
+                    {microphoneDevices.length === 0 ? <p className="px-2 py-2 text-xs text-muted-foreground">No microphone detected. Check browser permissions.</p> : null}
+                  </div>
+                </div>
+
+                <div className="mt-2 border-t border-border px-1 pt-2">
+                  <p className="px-2 pb-1 text-xs font-semibold text-muted-foreground">Select a Speaker</p>
+                  <div role="group" aria-label="Select a speaker" className="space-y-0.5">
+                    {speakerDevices.filter((device) => device.deviceId !== 'default').map((device) => {
+                      const selected = selectedSpeakerId === device.deviceId;
+                      return (
+                        <button key={device.deviceId} type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground" onClick={() => void handleSpeakerSelect(device.deviceId)} title={device.label || 'Speaker'}>
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected ? <Check className="h-4 w-4" /> : null}</span>
+                          <Volume2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 truncate">{device.label || `Speaker ${device.deviceId.slice(0, 6)}`}</span>
+                        </button>
+                      );
+                    })}
+                    <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground" onClick={() => void handleSpeakerSelect('default')}>
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selectedSpeakerId === 'default' ? <Check className="h-4 w-4" /> : null}</span>
+                      <Volume2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">Same as System</span>
+                    </button>
+                    {speakerDevices.length === 0 ? <p className="px-2 py-2 text-xs text-muted-foreground">Speaker selection is not available in this browser.</p> : null}
+                  </div>
+                </div>
+
+                <div className="mt-2 border-t border-border pt-1">
+                  <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground" onClick={() => setAudioSettingsOpen(false)} aria-label="Close audio settings">
+                    <ChevronDown className="h-4 w-4" />
+                    <span>Done</span>
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
 
         {isMutedByHost ? (
           <Button
@@ -2255,7 +2267,8 @@ export default function RoomPage() {
           </Button>
         ) : null}
 
-            <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
+            <PopoverAnchor asChild>
+              <div className="flex items-center gap-0.5 rounded-full bg-white/[0.08] p-0.5">
               <Button
                 onClick={toggleCamera}
                 size="lg"
@@ -2266,10 +2279,10 @@ export default function RoomPage() {
               >
                 {isCameraOn ? <VideoIcon className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
               </Button>
-              <Button
+              <PopoverTrigger asChild>
+                <Button
                 onClick={() => {
                   setAudioSettingsOpen(false);
-                  setVideoSettingsOpen((current) => !current);
                 }}
                 size="lg"
                 variant="outline"
@@ -2277,10 +2290,12 @@ export default function RoomPage() {
                 title={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
                 aria-label={videoSettingsOpen ? 'Hide video settings' : 'Show video settings'}
                 aria-expanded={videoSettingsOpen}
-              >
-                {videoSettingsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-              </Button>
-            </div>
+                >
+                  {videoSettingsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </Button>
+              </PopoverTrigger>
+              </div>
+            </PopoverAnchor>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2">
@@ -2363,8 +2378,20 @@ export default function RoomPage() {
                   Mirror my video: {mirrorSelfView ? 'On' : 'Off'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setIsLowDataMode(!isLowDataMode)}><Signal className="h-4 w-4" /> Low data mode: {isLowDataMode ? 'On' : 'Off'}</DropdownMenuItem>
-                <DropdownMenuItem className="lg:hidden" onSelect={() => { setVideoSettingsOpen(false); setAudioSettingsOpen(true); }}><Mic className="h-4 w-4" /> Audio settings</DropdownMenuItem>
-                <DropdownMenuItem className="lg:hidden" onSelect={() => { setAudioSettingsOpen(false); setVideoSettingsOpen(true); }}><VideoIcon className="h-4 w-4" /> Video options</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => {
+                  setVideoSettingsOpen(false);
+                  // Allow Radix to finish dismissing the More menu before
+                  // opening the parent Popover, otherwise the menu close is
+                  // treated as an outside interaction and closes Audio too.
+                  window.setTimeout(() => setAudioSettingsOpen(true), 50);
+                }}><Mic className="h-4 w-4" /> Audio settings</DropdownMenuItem>
+                <DropdownMenuItem className="lg:hidden" onSelect={() => {
+                  setAudioSettingsOpen(false);
+                  // Let the More menu finish its dismissal before opening the
+                  // parent Popover; otherwise Radix treats the menu close as
+                  // an outside interaction and immediately closes Video options.
+                  window.setTimeout(() => setVideoSettingsOpen(true), 50);
+                }}><VideoIcon className="h-4 w-4" /> Video options</DropdownMenuItem>
                 <DropdownMenuItem className="lg:hidden" onSelect={isHandRaised ? lowerHand : raiseHand}><Hand className="h-4 w-4" /> {isHandRaised ? 'Lower hand' : 'Raise hand'}</DropdownMenuItem>
                 <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('chat')}><MessageSquare className="h-4 w-4" /> Open chat {unreadChatCount > 0 ? `(${unreadChatCount > 99 ? '99+' : unreadChatCount} unread)` : ''}</DropdownMenuItem>
                 <DropdownMenuItem className="lg:hidden" onSelect={() => setActiveSidebarTab('participants')}><Users className="h-4 w-4" /> Participants ({participantCount})</DropdownMenuItem>
@@ -2374,26 +2401,31 @@ export default function RoomPage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Layout</DropdownMenuLabel>
-                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('gallery')}>
-                  <span aria-hidden="true" className="grid h-8 w-10 grid-cols-2 gap-0.5 rounded border border-current/30 p-0.5 opacity-80">
-                    <span className="rounded-sm bg-current/45" /><span className="rounded-sm bg-current/25" />
-                    <span className="rounded-sm bg-current/25" /><span className="rounded-sm bg-current/45" />
-                  </span>
-                  <span className="flex flex-col"><span>Gallery view</span><span className="text-[10px] text-muted-foreground">Show everyone in a grid</span></span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('spotlight')}>
-                  <span aria-hidden="true" className="flex h-8 w-10 items-center justify-center rounded border border-current/30 p-1 opacity-80">
-                    <span className="h-full w-full rounded-sm bg-current/40" />
-                  </span>
-                  <span className="flex flex-col"><span>Spotlight view</span><span className="text-[10px] text-muted-foreground">Focus one participant</span></span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="items-center gap-3 py-2" disabled={hostSpotlightActive && !isHost} onSelect={() => chooseLayout('sidebar')}>
-                  <span aria-hidden="true" className="flex h-8 w-10 gap-0.5 rounded border border-current/30 p-1 opacity-80">
-                    <span className="h-full flex-1 rounded-sm bg-current/40" />
-                    <span className="flex h-full w-2/5 flex-col gap-0.5"><span className="flex-1 rounded-sm bg-current/55" /><span className="flex-1 rounded-sm bg-current/25" /></span>
-                  </span>
-                  <span className="flex flex-col"><span>Sidebar view</span><span className="text-[10px] text-muted-foreground">Focus with side tiles</span></span>
-                </DropdownMenuItem>
+                <DropdownMenuRadioGroup
+                  value={effectiveLayoutMode}
+                  onValueChange={(value) => chooseLayout(value as 'gallery' | 'spotlight' | 'sidebar')}
+                >
+                  <DropdownMenuRadioItem className="items-center gap-3 py-1.5" value="gallery" disabled={hostSpotlightActive && !isHost}>
+                    <span aria-hidden="true" className="grid h-7 w-9 grid-cols-2 gap-0.5 rounded border border-current/30 p-0.5 opacity-80">
+                      <span className="rounded-sm bg-current/45" /><span className="rounded-sm bg-current/25" />
+                      <span className="rounded-sm bg-current/25" /><span className="rounded-sm bg-current/45" />
+                    </span>
+                    <span className="flex min-w-0 flex-col"><span>Gallery view</span><span className="text-[10px] text-muted-foreground">Show everyone in a grid</span></span>
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem className="items-center gap-3 py-1.5" value="spotlight" disabled={hostSpotlightActive && !isHost}>
+                    <span aria-hidden="true" className="flex h-7 w-9 items-center justify-center rounded border border-current/30 p-1 opacity-80">
+                      <span className="h-full w-full rounded-sm bg-current/40" />
+                    </span>
+                    <span className="flex min-w-0 flex-col"><span>Spotlight view</span><span className="text-[10px] text-muted-foreground">Focus one participant</span></span>
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem className="items-center gap-3 py-1.5" value="sidebar" disabled={hostSpotlightActive && !isHost}>
+                    <span aria-hidden="true" className="flex h-7 w-9 gap-0.5 rounded border border-current/30 p-1 opacity-80">
+                      <span className="h-full flex-1 rounded-sm bg-current/40" />
+                      <span className="flex h-full w-2/5 flex-col gap-0.5"><span className="flex-1 rounded-sm bg-current/55" /><span className="flex-1 rounded-sm bg-current/25" /></span>
+                    </span>
+                    <span className="flex min-w-0 flex-col"><span>Sidebar view</span><span className="text-[10px] text-muted-foreground">Focus with side tiles</span></span>
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
                 {isModerator ? (
                   <>
                     <DropdownMenuSeparator className="lg:hidden" />
@@ -2502,6 +2534,7 @@ export default function RoomPage() {
             </div>
           )}
         </div>
+        </Popover>
       </div>
 
       <input

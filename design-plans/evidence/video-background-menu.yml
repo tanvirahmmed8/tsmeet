@@ -1,0 +1,68 @@
+- generic [box=0,0,1042,654]:
+  - generic [box=0,0,1042,654]:
+    - generic [aria-hidden] [box=0,0,1042,58]:
+      - generic [box=16,12,1010,46]:
+        - paragraph [box=29,25,985,20]: Meeting connection interrupted. Retrying…
+    - generic [aria-hidden] [box=0,58,1042,527]:
+      - generic [box=0,58,1042,527]:
+        - generic [box=0,58,1042,527]:
+          - generic [box=73,172,896,298]:
+            - generic [box=105,204,416,234]:
+              - generic [box=106,373,414,48]:
+                - button [box=257,373,48,48]
+                - button [box=321,373,48,48]
+            - generic [box=553,218,384,207]:
+              - heading [level=2] [box=578,242,334,32]: Ready to join?
+              - generic [box=578,298,334,102]:
+                - heading [level=3] [box=595,315,301,24]: Waiting for Host
+                - paragraph [box=595,343,301,40]: Please wait, the meeting host will let you in soon.
+        - generic [box=0,58,1042,527]:
+          - generic [box=0,58,1042,527]:
+            - generic [box=16,537,63,32]: You
+            - generic [box=989,74,38,40]:
+              - button [box=989,74,38,40]
+            - generic [box=0,58,1042,527]:
+              - generic [box=414,257,214,128]:
+                - paragraph [box=414,333,214,28]: Camera is off
+                - paragraph [box=414,365,214,20]: Turn video on when you are ready.
+    - generic [aria-hidden] [box=0,585,1042,69]:
+      - generic [box=16,596,1010,48]:
+        - generic [box=213,596,192,48]:
+          - generic [box=213,596,94,48]:
+            - button [box=215,598,44,44]
+            - button [box=261,598,44,44]
+          - generic [box=311,596,94,48]:
+            - button [box=313,598,44,44]
+            - button [expanded] [box=359,598,44,44]
+        - generic [box=413,598,300,44]:
+          - button [box=421,598,100,44]:
+            - generic [box=469,610,36,20]: Share
+          - button [box=525,598,44,44]
+          - button [box=573,598,44,44]
+          - button [box=621,598,44,44]:
+            - generic [box=643,600,20,20]: "1"
+          - button [box=669,598,44,44]
+        - generic [box=721,598,109,44]:
+          - button [box=730,598,100,44]:
+            - generic [box=778,610,36,20]: Leave
+    - generic [aria-hidden] [box=188,428,340,158]:
+      - dialog [box=188,428,340,158]:
+        - generic [box=201,441,314,40]:
+          - generic [box=205,441,131,36]:
+            - paragraph [box=205,441,131,20]: Video options
+            - paragraph [box=205,461,131,16]: Camera and background
+          - button [box=479,443,32,32]
+        - generic [box=201,489,314,36]:
+          - combobox [box=201,489,314,36]:
+            - generic [box=214,497,109,20]: Select camera
+        - button [expanded] [box=201,533,314,40]: Backgrounds and effects
+    - menu "Backgrounds and effects" [active] [ref=f1e85] [box=201,344,199,179]:
+      - generic [ref=f1e86] [box=206,349,190,32]: Background
+      - group [ref=f1e87] [box=206,381,190,96]:
+        - menuitemradio "None" [checked] [ref=f1e88] [box=206,381,190,32]
+        - menuitemradio "Blur" [ref=f1e89] [box=206,413,190,32]
+        - menuitemradio "Image" [ref=f1e90] [box=206,445,190,32]
+      - separator [ref=f1e91] [box=202,481,198,1]
+      - menuitem "Set background image…" [ref=f1e92] [box=206,486,190,32]
+  - button "Open Next.js Dev Tools" [ref=f1e68] [cursor=pointer] [box=22,600,32,32]
+  - alert [box=-1,653,1,1]

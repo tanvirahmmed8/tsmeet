@@ -1,0 +1,33 @@
+- generic [box=0,0,1044,654]:
+  - generic [box=0,0,1044,654]:
+    - generic [aria-hidden] [box=0,0,1044,58]:
+      - generic [box=16,12,1012,46]:
+        - paragraph [box=29,25,986,20]: Meeting connection interrupted. Retrying…
+    - generic [aria-hidden] [box=0,58,1044,528]:
+      - generic [box=0,58,1044,528]:
+        - generic [box=0,58,1044,528]
+        - generic [box=16,74,708,496]
+        - generic [ref=f2e78] [cursor=pointer] [box=744,82,275,155]
+    - generic [aria-hidden] [box=0,586,1044,69]:
+      - generic [box=16,596,1012,48]:
+        - generic [box=213,596,192,48]
+        - generic [box=413,598,300,44]
+        - generic [box=722,598,109,44]
+    - menu "More meeting options" [active] [ref=f2e93] [box=580,138,224,450]:
+      - generic [ref=f2e94] [box=585,142,214,28]: Meeting test-roo
+      - menuitem "Copy meeting link" [ref=f2e95] [box=585,170,214,32]
+      - menuitem "Notification sounds" [ref=f2e96] [box=585,202,214,32]
+      - menuitem "Hide my tile" [ref=f2e97] [box=585,234,214,32]
+      - 'menuitem "Mirror my video: On" [ref=f2e98] [box=585,266,214,32]'
+      - 'menuitem "Low data mode: Off" [ref=f2e99] [box=585,298,214,32]'
+      - menuitem "Fullscreen" [ref=f2e100] [box=585,330,214,32]
+      - separator [ref=f2e101] [box=581,366,222,1]
+      - generic [ref=f2e102] [box=585,371,214,32]: Layout
+      - group [ref=f2e103] [box=585,403,214,139]:
+        - menuitemradio "Gallery view Show everyone in a grid" [ref=f2e104] [box=585,403,214,46]
+        - menuitemradio "Spotlight view Focus one participant" [ref=f2e113] [box=585,450,214,46]
+        - menuitemradio "Sidebar view Focus with side tiles" [checked] [ref=f2e119] [box=585,496,214,46]
+      - separator [ref=f2e128] [box=581,546,222,1]
+      - 'menuitem "Network: Excellent" [disabled] [box=585,551,214,32]'
+  - button "Open Next.js Dev Tools" [ref=f2e68] [cursor=pointer] [box=22,600,32,32]
+  - alert [box=-1,653,1,1]

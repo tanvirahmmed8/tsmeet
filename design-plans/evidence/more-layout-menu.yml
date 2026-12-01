@@ -1,0 +1,74 @@
+- generic [box=0,0,1042,654]:
+  - generic [box=0,0,1042,654]:
+    - generic [aria-hidden] [box=0,0,1042,58]:
+      - generic [box=16,12,1010,46]:
+        - paragraph [box=29,25,985,20]: Meeting connection interrupted. Retrying…
+    - generic [aria-hidden] [box=0,58,1042,527]:
+      - generic [box=0,58,1042,527]:
+        - generic [box=0,58,1042,527]:
+          - generic [box=73,172,896,298]:
+            - generic [box=105,204,416,234]:
+              - generic [box=106,373,414,48]:
+                - button [box=257,373,48,48]
+                - button [box=321,373,48,48]
+            - generic [box=553,218,384,207]:
+              - heading [level=2] [box=578,242,334,32]: Ready to join?
+              - generic [box=578,298,334,102]:
+                - heading [level=3] [box=595,315,301,24]: Waiting for Host
+                - paragraph [box=595,343,301,40]: Please wait, the meeting host will let you in soon.
+        - generic [box=0,58,1042,527]:
+          - generic [box=0,58,1042,527]:
+            - generic [box=16,537,63,32]: You
+            - generic [box=989,74,38,40]:
+              - button [box=989,74,38,40]
+            - generic [box=0,58,1042,527]:
+              - generic [box=414,257,214,128]:
+                - paragraph [box=414,333,214,28]: Camera is off
+                - paragraph [box=414,365,214,20]: Turn video on when you are ready.
+    - generic [aria-hidden] [box=0,585,1042,69]:
+      - generic [box=16,596,1010,48]:
+        - generic [box=213,596,192,48]:
+          - generic [box=213,596,94,48]:
+            - button [box=215,598,44,44]
+            - button [box=261,598,44,44]
+          - generic [box=311,596,94,48]:
+            - button [box=313,598,44,44]
+            - button [box=359,598,44,44]
+        - generic [box=413,598,300,44]:
+          - button [box=421,598,100,44]:
+            - generic [box=469,610,36,20]: Share
+          - button [box=525,598,44,44]
+          - button [box=573,598,44,44]
+          - button [box=621,598,44,44]:
+            - generic [box=643,600,20,20]: "1"
+          - button [expanded] [box=669,598,44,44]
+        - generic [box=721,598,109,44]:
+          - button [box=730,598,100,44]:
+            - generic [box=778,610,36,20]: Leave
+    - menu "More meeting options" [active] [ref=f1e94] [box=579,137,224,450]:
+      - generic [ref=f1e95] [box=584,142,214,28]: Meeting test-roo
+      - menuitem "Copy meeting link" [ref=f1e96] [box=584,170,214,32]
+      - menuitem "Notification sounds" [ref=f1e97] [box=584,202,214,32]
+      - menuitem "Hide my tile" [ref=f1e98] [box=584,234,214,32]
+      - 'menuitem "Mirror my video: On" [ref=f1e99] [box=584,266,214,32]'
+      - 'menuitem "Low data mode: Off" [ref=f1e100] [box=584,298,214,32]'
+      - menuitem "Fullscreen" [ref=f1e101] [box=584,330,214,32]
+      - separator [ref=f1e102] [box=580,366,222,1]
+      - generic [ref=f1e103] [box=584,371,214,32]: Layout
+      - group [ref=f1e104] [box=584,403,214,139]:
+        - menuitemradio "Gallery view Show everyone in a grid" [checked] [ref=f1e105] [box=584,403,214,46]:
+          - generic [ref=f1e111] [box=664,409,106,34]:
+            - generic [ref=f1e112] [box=664,409,106,20]: Gallery view
+            - generic [ref=f1e113] [box=664,429,106,14]: Show everyone in a grid
+        - menuitemradio "Spotlight view Focus one participant" [ref=f1e114] [box=584,449,214,46]:
+          - generic [ref=f1e117] [box=664,455,95,34]:
+            - generic [ref=f1e118] [box=664,455,95,20]: Spotlight view
+            - generic [ref=f1e119] [box=664,475,95,14]: Focus one participant
+        - menuitemradio "Sidebar view Focus with side tiles" [ref=f1e120] [box=584,495,214,46]:
+          - generic [ref=f1e126] [box=664,501,88,34]:
+            - generic [ref=f1e127] [box=664,501,88,20]: Sidebar view
+            - generic [ref=f1e128] [box=664,521,88,14]: Focus with side tiles
+      - separator [ref=f1e129] [box=580,545,222,1]
+      - 'menuitem "Network: Excellent" [disabled] [box=584,550,214,32]'
+  - button "Open Next.js Dev Tools" [ref=f1e68] [cursor=pointer] [box=22,600,32,32]
+  - alert [box=-1,653,1,1]

@@ -1,0 +1,29 @@
+- generic [ref=f2e1] [box=0,0,375,700]:
+  - generic [ref=f2e2] [box=0,0,375,700]:
+    - paragraph [ref=f2e5] [box=29,25,318,20]: Meeting connection interrupted. Retrying…
+    - generic [ref=f2e7] [box=0,58,375,574]:
+      - generic [ref=f2e9] [box=0,105,375,478]:
+        - generic [ref=f2e12] [box=33,248,310,48]:
+          - button [ref=f2e13] [box=132,248,48,48]
+          - button [ref=f2e14] [box=196,248,48,48]
+        - generic [ref=f2e15] [box=32,344,311,207]:
+          - heading "Ready to join?" [level=2] [ref=f2e16] [box=57,369,262,32]
+          - generic [ref=f2e17] [box=57,425,262,102]:
+            - heading "Waiting for Host" [level=3] [ref=f2e18] [box=74,442,228,24]
+            - paragraph [ref=f2e19] [box=74,470,228,40]: Please wait, the meeting host will let you in soon.
+      - generic [ref=f2e21] [box=0,58,375,574]:
+        - generic [ref=f2e23] [box=16,583,63,32]: You
+        - button "Fullscreen" [ref=f2e32] [box=322,74,38,40]
+        - generic [ref=f2e34] [box=81,280,214,128]:
+          - paragraph [ref=f2e40] [box=81,356,214,28]: Camera is off
+          - paragraph [ref=f2e41] [box=81,388,214,20]: Turn video on when you are ready.
+    - generic [ref=f2e44] [box=8,642,359,48]:
+      - generic [ref=f2e45] [box=8,642,100,48]:
+        - button "Unmute microphone" [ref=f2e47] [box=10,644,44,44]
+        - button "Turn camera on" [ref=f2e49] [box=62,644,44,44]
+      - generic [ref=f2e50] [box=159,644,105,44]:
+        - button "Share screen or window" [ref=f2e51] [box=168,644,48,44]
+        - button "More meeting options" [active] [ref=f2e52] [box=220,644,44,44]
+      - button [ref=f2e54] [box=323,644,44,44]
+  - button "Open Next.js Dev Tools" [ref=f2e60] [cursor=pointer] [box=22,646,32,32]
+  - alert [ref=f2e64] [box=-1,699,1,1]

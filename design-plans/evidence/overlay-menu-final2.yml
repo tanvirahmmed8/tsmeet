@@ -1,0 +1,40 @@
+- generic [ref=f2e1] [box=0,0,1044,654]:
+  - generic [ref=f2e2] [box=0,0,1044,654]:
+    - paragraph [ref=f2e5] [box=29,25,986,20]: Meeting connection interrupted. Retrying…
+    - generic [ref=f2e7] [box=0,58,1044,528]:
+      - generic [ref=f2e9] [box=74,173,896,298]:
+        - generic [ref=f2e12] [box=107,374,414,48]:
+          - button [ref=f2e13] [box=258,374,48,48]
+          - button [ref=f2e14] [box=322,374,48,48]
+        - generic [ref=f2e15] [box=554,218,384,207]:
+          - heading "Ready to join?" [level=2] [ref=f2e16] [box=579,243,334,32]
+          - generic [ref=f2e17] [box=579,299,334,102]
+      - generic [ref=f2e21] [box=16,74,708,496]:
+        - generic [ref=f2e73] [box=33,90,46,30]: You
+        - generic [ref=f2e23] [box=33,521,63,32]: You
+        - generic [ref=f2e31] [box=624,90,83,40]:
+          - button "Fullscreen" [ref=f2e32] [box=624,90,38,40]
+          - button "Unpin" [ref=f2e75] [box=669,90,38,40]
+        - generic [ref=f2e34] [box=263,258,214,128]:
+          - paragraph [ref=f2e40] [box=263,334,214,28]: Camera is off
+          - paragraph [ref=f2e41] [box=263,366,214,20]: Turn video on when you are ready.
+      - generic [ref=f2e78] [cursor=pointer] [box=744,82,275,155]:
+        - generic [ref=f2e80] [box=745,83,273,153]: H
+        - generic [ref=f2e82] [box=753,204,56,24]: You
+    - generic [ref=f2e44] [box=16,596,1012,48]:
+      - generic [ref=f2e45] [box=213,596,192,48]:
+        - generic [ref=f2e46] [box=213,596,94,48]:
+          - button "Unmute microphone" [ref=f2e47] [box=215,598,44,44]
+          - button "Show audio settings" [ref=f2e48] [box=261,598,44,44]
+        - generic [ref=f2e49] [box=311,596,94,48]:
+          - button "Turn camera on" [ref=f2e50] [box=313,598,44,44]
+          - button "Show video settings" [ref=f2e51] [box=359,598,44,44]
+      - generic [ref=f2e52] [box=413,598,300,44]:
+        - button "Share" [ref=f2e53] [box=422,598,100,44]
+        - button "Raise hand" [ref=f2e55] [box=526,598,44,44]
+        - button "Chat" [ref=f2e56] [box=574,598,44,44]
+        - button "1" [ref=f2e57] [box=622,598,44,44]
+        - button "More meeting options" [active] [ref=f2e59] [box=670,598,44,44]
+      - button "Leave" [ref=f2e61] [box=731,598,100,44]
+  - button "Open Next.js Dev Tools" [ref=f2e68] [cursor=pointer] [box=22,600,32,32]
+  - alert [ref=f2e72] [box=-1,653,1,1]
