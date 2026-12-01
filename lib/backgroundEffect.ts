@@ -1,3 +1,10 @@
+/**
+ * Same-origin URL of the MediaPipe WASM fileset copied by
+ * scripts/copy-mediapipe-assets.cjs. The library's default is a jsDelivr URL,
+ * which the page CSP (script-src 'self') blocks.
+ */
+export const MEDIAPIPE_TASKS_VISION_WASM_PATH = '/mediapipe/tasks-vision/wasm';
+
 export type BackgroundEffectOptions =
   | { mode: 'disabled' }
   | { mode: 'background-blur'; blurRadius: number }

@@ -50,3 +50,6 @@ infrastructure/livekit/livekit.production.yaml
 
 # Personal portfolio notes (keep locally, do not track)
 post as project details for my portfolio website.md
+
+# MediaPipe WASM copied from node_modules by scripts/copy-mediapipe-assets.cjs
+public/mediapipe/

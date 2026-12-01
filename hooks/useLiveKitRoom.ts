@@ -18,7 +18,11 @@ import {
 } from 'livekit-client';
 import { io, type Socket } from 'socket.io-client';
 import type { BackgroundProcessorWrapper } from '@livekit/track-processors';
-import { BackgroundEffectManager, type BackgroundEffectOptions } from '@/lib/backgroundEffect';
+import {
+  BackgroundEffectManager,
+  MEDIAPIPE_TASKS_VISION_WASM_PATH,
+  type BackgroundEffectOptions,
+} from '@/lib/backgroundEffect';
 import { evaluateNetworkSample, type NetworkAdaptationState, type NetworkTier } from '@/lib/mediaNetworkPolicy';
 import { mergeMeetingParticipants } from '@/lib/meetingParticipants';
 import {
@@ -594,7 +598,12 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
         if (!supportsBackgroundProcessors()) throw new Error('Background effects are unavailable in this browser');
         if (!manager) {
           manager = new BackgroundEffectManager<LocalVideoTrack, BackgroundProcessorWrapper>({
-            create: BackgroundProcessor,
+            create: (options) => BackgroundProcessor({
+              ...options,
+              assetPaths: {
+                tasksVisionFileSet: new URL(MEDIAPIPE_TASKS_VISION_WASM_PATH, window.location.origin).toString(),
+              },
+            }),
             attach: (track, processor) => track.setProcessor(processor),
             switchTo: (processor, options) => processor.switchTo(options),
             isAttached: (track, processor) => track.getProcessor() === processor,
