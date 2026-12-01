@@ -122,4 +122,14 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Tailwind v4 preflight gives buttons `cursor: default`. Clickable controls
+     should show a pointer; explicit cursor-* utilities still take precedence. */
+  :where(
+    button, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"],
+    [role="combobox"], select, summary, label[for], a[href],
+    input[type="checkbox"], input[type="radio"], input[type="range"], input[type="file"],
+    input[type="submit"], input[type="button"]
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
 }

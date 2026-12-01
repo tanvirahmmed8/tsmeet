@@ -56,6 +56,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Toaster } from '@/components/ui/sonner';
 import { copyMeetingLinkWithFeedback } from '@/components/meeting/copy-meeting-link';
+import { prepareBackgroundImage } from '@/lib/backgroundImageFile';
+import { toast } from 'sonner';
 import { describeRequestTime, latestRequest, trackFirstSeen, waitingSummary } from '@/lib/meetingRequests';
 import {
   Mic,
@@ -898,17 +900,13 @@ export default function RoomPage() {
 
   const handleBackgroundFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : null;
-      if (result) {
-        setBackgroundImage(result);
-      }
-    };
-    reader.readAsDataURL(file);
-    event.target.value = '';
+    // Downscaled so the image can be remembered across reloads (localStorage quota).
+    void prepareBackgroundImage(file)
+      .then((dataUrl) => setBackgroundImage(dataUrl))
+      .catch((cause) => toast.error(cause instanceof Error ? cause.message : 'Unable to use this image'));
   };
 
   const handleBackgroundModeChange = (value: string) => {
@@ -1130,7 +1128,7 @@ export default function RoomPage() {
   return (
     <MeetingMediaBoundary room={livekitRoom}>
     <OverlayPortalContext.Provider value={meetingRoot || undefined}>
-    <div ref={setMeetingRoot} data-meeting-shell className={`dark relative h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden ${fullscreenControlsHidden ? 'cursor-none' : ''}`}>
+    <div ref={setMeetingRoot} data-meeting-shell className={`dark relative h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden ${fullscreenControlsHidden ? 'cursor-none [&_*]:cursor-none' : ''}`}>
       <MeetingPlayback />
       {/* Rendered inside the meeting root so toasts stay visible in fullscreen. */}
       <Toaster theme="dark" position="top-center" richColors closeButton />

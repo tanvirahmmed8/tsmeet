@@ -30,6 +30,7 @@ import {
   writeMeetingMediaPreferences,
   type MeetingMediaPreferences,
 } from '@/lib/meetingMediaPreferences';
+import { browserLocalStorage, loadBackgroundPreference, saveBackgroundPreference } from '@/lib/backgroundPreferences';
 import { setMicrophoneEnabledSafely } from '@/lib/microphoneOperation';
 import { useMeetingChat } from './useMeetingChat';
 import { useMeetingSignals } from './useMeetingSignals';
@@ -183,6 +184,21 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
 
   useEffect(() => {
     if (!config.enabled || !userId) return;
+    // Background is remembered per user. Setting the desired state here lets the
+    // existing post-connect and camera-on paths re-apply it after a reload.
+    const background = loadBackgroundPreference(browserLocalStorage(), userId);
+    if (background) {
+      desiredBackgroundRef.current = { mode: background.mode, imagePath: background.mode === 'image' ? background.image : null };
+      setBackgroundModeState(background.mode);
+      setBackgroundImageState(background.image);
+      // If the camera started before this restore ran (the user id arrives
+      // asynchronously), apply now; otherwise the camera-on paths will.
+      const liveCamera = roomRef.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+        || previewVideoRef.current;
+      if (liveCamera && background.mode !== 'none') {
+        void applyBackgroundRef.current(desiredBackgroundRef.current.mode, desiredBackgroundRef.current.imagePath);
+      }
+    }
     const preferences = readMeetingMediaPreferences(roomId, userId);
     mediaPreferencesRef.current = preferences;
     if (!preferences) return;
@@ -590,8 +606,12 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
 
   const applyBackground = useCallback(async (mode: BackgroundMode, imagePath?: string | null) => {
     const request = ++backgroundRequestRef.current;
+    // Remember the choice immediately: processor start-up can take seconds, and a
+    // reload during that time must not lose it. Reverted below if applying fails.
+    const previousMode = desiredBackgroundRef.current.mode;
     try {
       if (mode === 'image' && !imagePath) throw new Error('Choose a background image first');
+      saveBackgroundPreference(browserLocalStorage(), userId, { mode });
       let manager = backgroundEffectsRef.current;
       if (mode !== 'none') {
         const { BackgroundProcessor, supportsBackgroundProcessors } = await import('@livekit/track-processors');
@@ -627,10 +647,11 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       syncLocalStream();
     } catch (cause) {
       if (request === backgroundRequestRef.current) {
+        saveBackgroundPreference(browserLocalStorage(), userId, { mode: previousMode });
         setError(cause instanceof Error ? cause.message : 'Unable to apply background effect');
       }
     }
-  }, [syncLocalStream]);
+  }, [syncLocalStream, userId]);
 
   useEffect(() => {
     applyBackgroundRef.current = applyBackground;
@@ -654,7 +675,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
         }
         if (isCameraOn && !participant.getTrackPublication(Track.Source.Camera)?.track) {
           await participant.setCameraEnabled(true);
-          if (backgroundMode !== 'none') await applyBackground(backgroundMode, backgroundImage);
+          const desired = desiredBackgroundRef.current;
+          if (desired.mode !== 'none') await applyBackground(desired.mode, desired.imagePath);
         }
         syncLocalStream(participant);
         setError(null);
@@ -664,7 +686,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     };
     mediaDevices.addEventListener('devicechange', recoverDevices);
     return () => mediaDevices.removeEventListener('devicechange', recoverDevices);
-  }, [applyBackground, backgroundImage, backgroundMode, isCameraOn, isMicOn, syncLocalStream]);
+  }, [applyBackground, isCameraOn, isMicOn, syncLocalStream]);
 
   const disconnectMedia = useCallback(() => {
     mediaGenerationRef.current += 1;
@@ -877,10 +899,13 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
       cameraWantedRef.current = enabled;
       saveMediaPreferences({ cameraEnabled: enabled });
       setIsCameraOn(enabled); syncLocalStream(participant || undefined); setError(null);
-      if (enabled && backgroundMode !== 'none') await applyBackground(backgroundMode, backgroundImage);
+      // Read the ref, not render state: right after a reload the restored choice is
+      // in the ref before React re-renders this callback with the restored state.
+      const desired = desiredBackgroundRef.current;
+      if (enabled && desired.mode !== 'none') await applyBackground(desired.mode, desired.imagePath);
     } catch { setError('Camera access failed. Check permission or select another camera.'); }
     finally { cameraBusyRef.current = false; }
-  }, [applyBackground, backgroundImage, backgroundMode, saveMediaPreferences, syncLocalStream]);
+  }, [applyBackground, saveMediaPreferences, syncLocalStream]);
   const toggleMicrophone = useCallback(async () => {
     if (hostMutedRef.current || microphoneBusyRef.current) return;
     microphoneBusyRef.current = true;
@@ -958,9 +983,10 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   }, [applyBackground, backgroundImage]);
   const setBackgroundImage = useCallback((imagePath: string | null) => {
     setBackgroundImageState(imagePath);
+    saveBackgroundPreference(browserLocalStorage(), userId, { image: imagePath });
     if (imagePath) void applyBackground('image', imagePath);
     else if (backgroundMode === 'image') void applyBackground('none');
-  }, [applyBackground, backgroundMode]);
+  }, [applyBackground, backgroundMode, userId]);
   const switchCameraInput = useCallback(async (deviceId: string) => {
     try { await roomRef.current?.switchActiveDevice('videoinput', deviceId); syncLocalStream(); setError(null); }
     catch { setError('Unable to switch camera. Check that the device is connected and permitted.'); }
