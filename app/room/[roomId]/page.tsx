@@ -131,9 +131,15 @@ export default function RoomPage() {
   const [clientIdentityReady, setClientIdentityReady] = useState(false);
 
   const [hideSelf, setHideSelf] = useState(false);
-  const [mirrorSelfView, setMirrorSelfView] = useState(true);
+  const [mirrorSelfView, setMirrorSelfView] = useState(false);
   const [pinnedId, setPinnedId] = useState<string | null>(null); // 'local' | peerId | null
   const [layoutMode, setLayoutMode] = useState<'gallery' | 'spotlight' | 'sidebar'>('gallery');
+  // Zoom-style: a newly started remote screen share takes the stage unless the
+  // host has set a layout or this viewer dismissed it (pin, unpin, layout pick).
+  const [screenShareFocus, setScreenShareFocus] = useState<{ peerId: string; dismissed: boolean } | null>(null);
+  const previousScreenSharersRef = useRef<string[]>([]);
+  const [fullscreenControlsHidden, setFullscreenControlsHidden] = useState(false);
+  const controlBarRef = useRef<HTMLDivElement | null>(null);
   const [galleryPeerOrder, setGalleryPeerOrder] = useState<string[]>([]);
   const [activeSpeakerId, setActiveSpeakerId] = useState<string | null>(null);
     const [hostPanelCompact, setHostPanelCompact] = useState(false);
@@ -422,6 +428,46 @@ export default function RoomPage() {
     };
   }, [meetingRoot]);
 
+  // Zoom-style fullscreen: controls hide after inactivity and return on any input.
+  // Disabled while a side panel (chat/host) is open so its controls stay reachable.
+  const autoHideControls = isFullscreen && activeSidebarTab === null;
+  useEffect(() => {
+    if (!autoHideControls || !meetingRoot) {
+      setFullscreenControlsHidden(false);
+      return;
+    }
+    const IDLE_MS = 3000;
+    let timer: number | undefined;
+    const overlayOpen = () => Boolean(document.querySelector(
+      '[data-radix-popper-content-wrapper], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
+    ));
+    const controlsInUse = () => {
+      const bar = controlBarRef.current;
+      return Boolean(bar && (bar.matches(':hover') || bar.querySelector(':focus-visible')));
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (overlayOpen() || controlsInUse()) {
+          schedule();
+          return;
+        }
+        setFullscreenControlsHidden(true);
+      }, IDLE_MS);
+    };
+    const reveal = () => {
+      setFullscreenControlsHidden(false);
+      schedule();
+    };
+    const events = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'focusin'] as const;
+    events.forEach((name) => meetingRoot.addEventListener(name, reveal, { passive: true }));
+    schedule();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((name) => meetingRoot.removeEventListener(name, reveal));
+    };
+  }, [autoHideControls, meetingRoot]);
+
   useEffect(() => {
     if (!meetingEnded) return;
     router.push('/dashboard');
@@ -583,8 +629,33 @@ export default function RoomPage() {
       ? 'local'
       : peers.find((peer) => peer.userId === hostSpotlight.participantUserId || peer.peerId === hostSpotlight.participantSocketId)?.peerId || null
     : null;
-  const activePinnedId = hostSpotlight ? hostFocusedParticipantId : pinnedId;
-  const effectiveLayoutMode = hostSpotlight?.layout || layoutMode;
+  const screenSharingKey = peers
+    .filter((peer) => Boolean(peer.screenStream?.getVideoTracks().length))
+    .map((peer) => peer.peerId)
+    .join('|');
+  useEffect(() => {
+    const sharers = screenSharingKey ? screenSharingKey.split('|') : [];
+    const previous = previousScreenSharersRef.current;
+    previousScreenSharersRef.current = sharers;
+    const started = sharers.find((id) => !previous.includes(id));
+    setScreenShareFocus((current) => {
+      if (started) return { peerId: started, dismissed: false };
+      if (current && sharers.includes(current.peerId)) return current;
+      return sharers[0] ? { peerId: sharers[0], dismissed: current?.dismissed ?? false } : null;
+    });
+  }, [screenSharingKey]);
+  const autoScreenShareId = !hostSpotlight
+    && screenShareFocus
+    && !screenShareFocus.dismissed
+    && screenSharingKey.split('|').includes(screenShareFocus.peerId)
+    ? screenShareFocus.peerId
+    : null;
+  const dismissScreenShareFocus = () => {
+    setScreenShareFocus((current) => (current && !current.dismissed ? { ...current, dismissed: true } : current));
+  };
+  // Priority: host layout > auto screen share > this viewer's own pin.
+  const activePinnedId = hostSpotlight ? hostFocusedParticipantId : autoScreenShareId ?? pinnedId;
+  const effectiveLayoutMode = hostSpotlight?.layout || (autoScreenShareId ? 'sidebar' : layoutMode);
   const hostSpotlightActive = Boolean(hostSpotlight);
   const canReorderGallery = !hostSpotlightActive && !pinnedId && effectiveLayoutMode === 'gallery';
 
@@ -630,7 +701,11 @@ export default function RoomPage() {
     || 'you'.includes(normalizedParticipantSearch)
     || userName.toLowerCase().includes(normalizedParticipantSearch);
   const roomLabel = roomId.slice(0, 8);
-  const stageLabel = hostSpotlight ? 'Spotlight for everyone' : pinnedId ? (stageSelection === 'local' ? 'You' : 'Pinned participant') : null;
+  const stageLabel = hostSpotlight
+    ? 'Spotlight for everyone'
+    : autoScreenShareId
+      ? `Viewing ${pinnedPeer?.userData?.name || 'Guest'}'s screen`
+      : pinnedId ? (stageSelection === 'local' ? 'You' : 'Pinned participant') : null;
   const stageName = stageSelection === 'local'
     ? `You${isHost ? ' (Host)' : ''}`
     : pinnedPeer?.userData?.name || 'Guest';
@@ -649,14 +724,17 @@ export default function RoomPage() {
 
   const pinLocal = () => {
     if (hostSpotlightActive) return;
+    dismissScreenShareFocus();
     setPinnedId('local'); setLayoutMode('spotlight');
   };
   const pinPeer = (peerId: string) => {
     if (hostSpotlightActive) return;
+    dismissScreenShareFocus();
     setPinnedId(peerId); setLayoutMode('spotlight');
   };
   const unpin = () => {
     if (hostSpotlightActive) return;
+    dismissScreenShareFocus();
     setPinnedId(null); setLayoutMode('gallery');
   };
   const moveGalleryPeer = (peerId: string, beforePeerId: string) => {
@@ -671,22 +749,30 @@ export default function RoomPage() {
   const chooseLayout = (mode: 'gallery' | 'spotlight' | 'sidebar') => {
     if (isHost) {
       if (mode === 'gallery') {
+        dismissScreenShareFocus();
         setHostLayout('gallery');
         setPinnedId(null);
         setLayoutMode('gallery');
       } else {
-        const targetSocketId = hostSpotlight?.participantSocketId || (pinnedId && pinnedId !== 'local' ? pinnedId : undefined);
+        const targetSocketId = hostSpotlight?.participantSocketId
+          || autoScreenShareId
+          || (pinnedId && pinnedId !== 'local' ? pinnedId : undefined);
         setHostLayout(mode, targetSocketId);
       }
       return;
     }
     if (hostSpotlight) return;
+    dismissScreenShareFocus();
     setLayoutMode(mode);
     if (mode === 'gallery') {
       setPinnedId(null);
       return;
     }
 
+    if (autoScreenShareId) {
+      setPinnedId(autoScreenShareId);
+      return;
+    }
     if (pinnedId) return;
     const target = activeSpeakerId && (activeSpeakerId === 'local' || peers.some((peer) => peer.peerId === activeSpeakerId))
       ? activeSpeakerId
@@ -980,7 +1066,7 @@ export default function RoomPage() {
   return (
     <MeetingMediaBoundary room={livekitRoom}>
     <OverlayPortalContext.Provider value={meetingRoot || undefined}>
-    <div ref={setMeetingRoot} data-meeting-shell className="dark h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden">
+    <div ref={setMeetingRoot} data-meeting-shell className={`dark relative h-dvh w-full min-h-0 bg-[radial-gradient(circle_at_top,#12343b_0%,#0c1722_18%,#09111a_56%,#060c13_100%)] text-white flex flex-col overflow-hidden ${fullscreenControlsHidden ? 'cursor-none' : ''}`}>
       <MeetingPlayback />
       {joinStatus === 'approved' && ['recording', 'paused'].includes(recordingNotice?.status || '') ? (
         <div role="status" className="shrink-0 bg-red-950/80 px-4 py-2 text-center text-sm text-red-100">
@@ -1622,14 +1708,14 @@ export default function RoomPage() {
                   autoPlay
                   playsInline
                   muted
-                  className={`w-full h-full ${isScreenSharing ? 'object-contain' : 'object-cover'} bg-black ${mirrorSelfView && !isScreenSharing ? '-scale-x-100' : ''}`}
+                  className={`w-full h-full object-contain bg-black ${mirrorSelfView && !isScreenSharing ? '-scale-x-100' : ''}`}
                   onLoadedMetadata={(event) => {
                     stageVideoRef.current = event.currentTarget;
                   }}
                 />
               ) : stageStream && stageStream.getVideoTracks().length > 0 ? (
                 <MeetingVideo userId={pinnedPeer?.userId} stream={stageStream}
-                  screen={Boolean(pinnedPeer?.screenStream)} className={`w-full h-full ${pinnedPeer?.screenStream ? 'object-contain' : 'object-cover'} bg-black`} />
+                  screen={Boolean(pinnedPeer?.screenStream)} className="w-full h-full object-contain bg-black" />
               ) : pinnedPeer?.connected ? (
                 <div className="w-full h-full bg-[#08101b]/82 flex items-center justify-center">
                   <div className="text-center">
@@ -1666,13 +1752,14 @@ export default function RoomPage() {
                 </div>
               ) : null}
 
-              <div className="absolute top-4 right-4 flex items-center gap-2">
+              <div className={`absolute top-4 right-4 flex items-center gap-2 motion-safe:transition-opacity motion-safe:duration-300 ${fullscreenControlsHidden ? 'pointer-events-none opacity-0' : ''}`}>
                 <Button
                   size="sm"
                   variant="secondary"
                   className="h-10 rounded-full border border-white/10 bg-black/35 px-3 text-white hover:bg-black/55"
                   onClick={toggleFullscreen}
                   title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                  aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                 >
                   {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </Button>
@@ -1683,7 +1770,8 @@ export default function RoomPage() {
                     variant="secondary"
                     className="h-10 rounded-full border border-white/10 bg-black/35 px-3 text-white hover:bg-black/55"
                     onClick={hostSpotlight ? clearHostSpotlight : unpin}
-                    title="Unpin"
+                    title={autoScreenShareId ? 'Return to gallery' : 'Unpin'}
+                    aria-label={autoScreenShareId ? 'Return to gallery' : 'Unpin'}
                   >
                     <PinOff className="w-4 h-4" />
                   </Button>
@@ -1811,7 +1899,7 @@ export default function RoomPage() {
                       </div>
                     ) : null}
                   </Card>
-                  {peerConn.screenStream?.getVideoTracks().length ? (
+                  {peerConn.screenStream?.getVideoTracks().length && activePinnedId !== peerConn.peerId ? (
                     <Card
                       className={`relative aspect-video ${effectiveLayoutMode === 'sidebar' ? 'w-full' : 'w-56'} shrink-0 cursor-pointer overflow-hidden rounded-[22px] border border-cyan-400/30 bg-[#08101b]`}
                       onClick={() => pinPeer(peerConn.peerId)}
@@ -1997,7 +2085,10 @@ export default function RoomPage() {
       ) : null}
 
       {/* Control Bar */}
-      <div className="relative z-[100] shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] sm:px-4">
+      <div
+        ref={controlBarRef}
+        className={`${autoHideControls ? 'absolute inset-x-0 bottom-0' : 'relative'} z-[100] shrink-0 border-t border-white/10 bg-slate-950/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-2xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] motion-safe:transition-[transform,opacity] motion-safe:duration-300 sm:px-4 ${fullscreenControlsHidden ? 'pointer-events-none translate-y-full opacity-0' : ''}`}
+      >
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent"></div>
         <Popover open={videoSettingsOpen} onOpenChange={(open) => {
           setVideoSettingsOpen(open);

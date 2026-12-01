@@ -21,15 +21,16 @@ Legend: **Available** — shipped and covered by the default stack ·
 | Safari capture preferences | Implemented; device retest pending | Pre-join capture uses explicit buttons; joining and page reload restore room/user-scoped camera and microphone choices; host approval requires a participant tap to unmute. Lost microphone tracks require a fresh tap; pending unmute is reversed if host mute or leave invalidates it |
 | Input/output device selection | Available | Microphone, camera, and speaker pickers |
 | Gallery layout | Available | Grid of participants |
-| Active-speaker layout | Available | Current speaker on stage |
+| Active-speaker layout | Available | Current speaker on stage; stage video shows the full camera frame (letterboxed, not cropped) |
 | Pinned participant | Available | Pinning switches to spotlight automatically; other tiles stay hidden until Gallery or Sidebar view is selected |
 | Host-controlled spotlight | Implemented; production/reconnect retest pending | Host can spotlight a participant for everyone in Spotlight or Sidebar mode, switch back to Gallery, and attendees follow the shared focus |
-| Meeting-shell fullscreen | Implemented; production/device retest pending | Fullscreen includes toolbar and scoped popup portals in gallery/focus views |
+| Meeting-shell fullscreen | Implemented; production/device retest pending | Fullscreen includes toolbar and scoped popup portals in gallery/focus views. With no side panel open, the toolbar and stage buttons overlay the video and hide after 3 s without input (pointer, touch or key brings them back); they stay visible while a menu, popover or dialog is open, while hovered, or while a toolbar control has keyboard focus |
 | SDK remote track rendering | Implemented; real-media retest pending | Existing LiveKit Room reused with VideoTrack and one RoomAudioRenderer; local preview remains custom |
 | Hide your own tile | Available | Local only; others still see you |
-| Screen sharing | Implemented; browser/device retest pending | Tab, window, or entire screen with local presenter preview and browser-stop state sync |
+| Self-view mirroring | Available | Off by default; More menu toggle. Affects only your own preview, never the video others receive; not persisted across joins |
+| Screen sharing | Implemented; browser/device retest pending | Tab, window, or entire screen with local presenter preview and browser-stop state sync. When a remote participant starts sharing, viewers switch automatically to the shared screen on stage with participant videos in the sidebar, unless the host has set a spotlight/sidebar layout. Pin, unpin or a layout choice dismisses it for that viewer until a new share starts; the view returns to the previous layout when sharing ends. The presenter is not switched to their own screen |
 | Screen share with system audio | Implemented; browser-dependent | Direct share action delegates audio on/off choice to the browser dialog |
-| Virtual background blur and image | Implemented; real-device retest pending | LiveKit local-camera processor on browsers that support the required video APIs; image upload, None reset, camera replacement and reconnect handling. Unsupported browsers show an error. Processor model/WASM assets currently load from third-party hosts |
+| Virtual background blur and image | Implemented; real-device retest pending | LiveKit local-camera processor on browsers that support the required video APIs; image upload, None reset, camera replacement and reconnect handling. Unsupported browsers show an error. MediaPipe WASM is served from this origin (copied from `node_modules` at dev/build time); the segmentation model still loads from Google storage |
 | Adaptive video quality | Available | Reacts to measured network conditions |
 | Low-data mode | Available | For constrained connections |
 | In-meeting chat | Implemented; production/device retest pending | Room-scoped Socket.IO server echo with admitted sender identity, acknowledgement/error feedback and bounded live history; no offline replay or persistent history |
