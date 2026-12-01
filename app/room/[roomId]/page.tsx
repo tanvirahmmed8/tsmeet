@@ -1456,7 +1456,7 @@ export default function RoomPage() {
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
                                   size="sm"
-                                  className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
+                                  className="h-11 sm:h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
                                   onClick={() => approveUnmute(req.socketId)}
                                   aria-label={`Allow ${name} to unmute`}
                                   title={`Allow ${name} to unmute`}
@@ -1466,7 +1466,7 @@ export default function RoomPage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
+                                  className="h-11 sm:h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
                                   onClick={() => denyUnmute(req.socketId)}
                                   aria-label={`Keep ${name} muted`}
                                   title={`Keep ${name} muted`}
@@ -1515,7 +1515,7 @@ export default function RoomPage() {
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
                                   size="sm"
-                                  className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
+                                  className="h-11 sm:h-9 rounded-full bg-primary px-3 hover:bg-primary/90"
                                   onClick={() => approveJoin(req.socketId)}
                                   aria-label={`Admit ${name}`}
                                   title={`Admit ${name}`}
@@ -1525,7 +1525,7 @@ export default function RoomPage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
+                                  className="h-11 sm:h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white"
                                   onClick={() => denyJoin(req.socketId)}
                                   aria-label={`Deny ${name}`}
                                   title={`Deny ${name}`}
@@ -1744,25 +1744,25 @@ export default function RoomPage() {
                     <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
                       {newestJoinRequest ? (
                         <>
-                          <Button size="sm" className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveJoin(newestJoinRequest.socketId)} aria-label={`Admit ${joinName}`}>
+                          <Button size="sm" className="h-11 sm:h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveJoin(newestJoinRequest.socketId)} aria-label={`Admit ${joinName}`}>
                             <UserCheck className="h-4 w-4" aria-hidden="true" /> Admit
                           </Button>
-                          <Button size="sm" variant="outline" className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyJoin(newestJoinRequest.socketId)} aria-label={`Deny ${joinName}`}>
+                          <Button size="sm" variant="outline" className="h-11 sm:h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyJoin(newestJoinRequest.socketId)} aria-label={`Deny ${joinName}`}>
                             Deny
                           </Button>
                         </>
                       ) : newestUnmuteRequest ? (
                         <>
-                          <Button size="sm" className="h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveUnmute(newestUnmuteRequest.socketId)} aria-label={`Allow ${unmuteName} to unmute`}>
+                          <Button size="sm" className="h-11 sm:h-9 rounded-full bg-primary px-3 hover:bg-primary/90" onClick={() => approveUnmute(newestUnmuteRequest.socketId)} aria-label={`Allow ${unmuteName} to unmute`}>
                             <Mic className="h-4 w-4" aria-hidden="true" /> Allow
                           </Button>
-                          <Button size="sm" variant="outline" className="h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyUnmute(newestUnmuteRequest.socketId)} aria-label={`Keep ${unmuteName} muted`}>
+                          <Button size="sm" variant="outline" className="h-11 sm:h-9 rounded-full border-white/10 bg-white/5 px-3 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => denyUnmute(newestUnmuteRequest.socketId)} aria-label={`Keep ${unmuteName} muted`}>
                             Keep muted
                           </Button>
                         </>
                       ) : null}
                       {others > 0 ? (
-                        <Button size="sm" variant="ghost" className="h-9 rounded-full px-3 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setActiveSidebarTab('participants')}>
+                        <Button size="sm" variant="ghost" className="h-11 sm:h-9 rounded-full px-3 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setActiveSidebarTab('participants')}>
                           View all
                         </Button>
                       ) : null}

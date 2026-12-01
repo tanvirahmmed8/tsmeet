@@ -52,20 +52,21 @@ Legend: **Available** — shipped and covered by the default stack ·
 
 | Feature | Status | Who can use it |
 |---|---|---|
-| Waiting room with admit / deny | Available | Host, co-host |
+| Waiting room with admit / deny | Available | Host; co-hosts are authorized to admit/deny, but join requests are currently delivered only to the host. A banner above the toolbar (desktop and mobile) shows the newest request with Admit/Deny, a red count badge appears on Participants (and on More below 640 px), and a screen-reader status announces arrivals; none depends on notification sounds. Request cards show the time the request was first seen instead of a connection id |
 | Admit all | Available | Host, co-host |
 | Request to join again after denial | Available | Participant |
 | Mute one participant | Available | Host, co-host |
-| Mute all | Available | Host, co-host |
+| Mute all | Available | Host, co-host; asks for confirmation. Muted participants must request to unmute, and the host approves |
 | Stop a participant's video | Available | Host, co-host |
-| Remove a participant | Available | Host, co-host |
-| Request to unmute, with approval | Available | Participant asks, host decides |
+| Remove a participant | Available | Host, co-host; asks for confirmation. A removed participant who rejoins waits for admission again |
+| Request to unmute, with approval | Available | Participant asks, host decides from the banner or participants panel |
 | Lock meeting | Available | Host |
 | Promote / demote co-host | Available | Host |
-| Transfer host | Available | Host |
+| Transfer host | Available | Host; asks for confirmation (the previous host becomes a co-host) |
 | End meeting for everyone | Available | Host |
 | Automatic host failover on disconnect | Available | Creator reclaims host on rejoin |
 | Searchable participant panel | Available | Everyone |
+| Copy meeting link | Available | Everyone; room and dashboard copy actions confirm success with a toast, and on failure show the link for manual copy |
 | Audit log of moderation actions | Available | Written server-side |
 
 <p align="center">
