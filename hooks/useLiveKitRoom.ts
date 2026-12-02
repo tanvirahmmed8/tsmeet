@@ -16,6 +16,8 @@ import {
   TrackEvent,
   VideoQuality,
   VideoPresets,
+  BackupCodecPolicy,
+  supportsVP9,
 } from 'livekit-client';
 import { io, type Socket } from 'socket.io-client';
 import type { BackgroundProcessorWrapper } from '@livekit/track-processors';
@@ -39,6 +41,7 @@ import {
 } from '@/lib/meetingMediaPreferences';
 import { browserLocalStorage, loadBackgroundPreference, saveBackgroundPreference } from '@/lib/backgroundPreferences';
 import { setMicrophoneEnabledSafely } from '@/lib/microphoneOperation';
+import { getVideoPublishPolicy } from '@/lib/videoCodecPolicy';
 import { useMeetingChat } from './useMeetingChat';
 import { useMeetingSignals } from './useMeetingSignals';
 
@@ -347,6 +350,9 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     if (!response.ok) throw new Error(credentials.error || 'Unable to obtain a media token');
     if (generation !== mediaGenerationRef.current) return;
 
+    const supportsVp9Publisher = typeof RTCRtpSender !== 'undefined' && supportsVP9();
+    const videoPublishPolicy = getVideoPublishPolicy(supportsVp9Publisher);
+    const { backupCodecPolicy: _backupCodecPolicy, ...videoPublishOptions } = videoPublishPolicy;
     const room = new Room({
       // Tracks are rendered through composed MediaStreams rather than
       // RemoteTrack.attach(), so TSMeet owns adaptive subscription decisions.
@@ -358,6 +364,10 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
           : { width: 1280, height: 720, frameRate: 30 },
       },
       publishDefaults: {
+        ...videoPublishOptions,
+        ...(videoPublishPolicy.backupCodecPolicy
+          ? { backupCodecPolicy: BackupCodecPolicy.PREFER_REGRESSION }
+          : {}),
         simulcast: true,
         videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
       },
