@@ -13,6 +13,7 @@ import {
   Room,
   RoomEvent,
   Track,
+  TrackEvent,
   VideoQuality,
   VideoPresets,
 } from 'livekit-client';
@@ -24,6 +25,12 @@ import {
   type BackgroundEffectOptions,
 } from '@/lib/backgroundEffect';
 import { evaluateNetworkSample, type NetworkAdaptationState, type NetworkTier } from '@/lib/mediaNetworkPolicy';
+import {
+  FULL_QUALITY_CAPTURE_HEIGHT,
+  needsCaptureUpgrade,
+  planSenderCaps,
+  type SenderCapState,
+} from '@/lib/uplinkEncodingPolicy';
 import { mergeMeetingParticipants } from '@/lib/meetingParticipants';
 import {
   readMeetingMediaPreferences,
@@ -93,7 +100,9 @@ function mediaStreamForParticipant(
       )
     )
     .map((publication) => publication.track?.mediaStreamTrack)
-    .filter((track): track is MediaStreamTrack => Boolean(track));
+    // An ended track renders black. A camera restart or background-processor
+    // restart replaces the track; never keep the dead one in the cached stream.
+    .filter((track): track is MediaStreamTrack => Boolean(track) && track!.readyState !== 'ended');
   const key = participant.identity || participant.sid;
   const entry = cache.get(key) || { media: new MediaStream(), screen: new MediaStream() };
   cache.set(key, entry);
@@ -148,6 +157,12 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
   const participantStreamCacheRef = useRef<ParticipantStreamCache>(new Map());
   const networkAdaptationRef = useRef<NetworkAdaptationState>({ tier: 'excellent', candidateTier: null, candidateSamples: 0, healthySamples: 0 });
   const uplinkAdaptationRef = useRef<NetworkAdaptationState>({ tier: 'excellent', candidateTier: null, candidateSamples: 0, healthySamples: 0 });
+  // Uplink adaptation caps the camera's simulcast layers on the sender instead of
+  // restarting the capture (see lib/uplinkEncodingPolicy.ts).
+  const uplinkTierRef = useRef<NetworkTier>('excellent');
+  const senderCapStatesRef = useRef(new WeakMap<RTCRtpSender, SenderCapState>());
+  const captureUpgradeAttemptsRef = useRef(new WeakSet<LocalVideoTrack>());
+  const applyUplinkCapsRef = useRef<() => void>(() => undefined);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -372,6 +387,7 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     room.on(RoomEvent.ParticipantDisconnected, syncRemoteParticipants);
     room.on(RoomEvent.TrackPublished, applySubscriptionPolicy);
     room.on(RoomEvent.ParticipantConnected, applySubscriptionPolicy);
+    const resyncBoundTracks = new WeakSet<object>();
     room.on(RoomEvent.LocalTrackPublished, (publication) => {
       if (publication.source === Track.Source.ScreenShare) {
         setIsScreenSharing(true);
@@ -380,7 +396,25 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
           syncLocalStream(room.localParticipant);
         }, { once: true });
       }
+      // The self-view is built from our own MediaStream, which LiveKit does not
+      // update. A restart (network adaptation, device recovery) or a background
+      // processor change swaps the underlying track; resync whoever triggered it,
+      // otherwise the local tile keeps an ended track and turns black.
+      const track = publication.track;
+      if (track && (publication.source === Track.Source.Camera || publication.source === Track.Source.Microphone)
+        && !resyncBoundTracks.has(track)) {
+        resyncBoundTracks.add(track);
+        const isCamera = publication.source === Track.Source.Camera;
+        const resync = () => {
+          syncLocalStream(room.localParticipant);
+          // A restart can make LiveKit recompute encodings; re-apply the uplink caps.
+          if (isCamera) applyUplinkCapsRef.current();
+        };
+        track.on(TrackEvent.Restarted, resync);
+        track.on(TrackEvent.TrackProcessorUpdate, resync);
+      }
       syncLocalStream(room.localParticipant);
+      if (publication.source === Track.Source.Camera) applyUplinkCapsRef.current();
     });
     room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
       if (publication.source === Track.Source.ScreenShare) setIsScreenSharing(false);
@@ -484,22 +518,62 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
     };
   }, [applySubscriptionPolicy]);
 
+  // Applies the current uplink tier to the camera sender. Idempotent: it writes
+  // only when the sender differs from the desired caps, so it is safe to call
+  // from tier changes, track (re)publication and the periodic stats sample.
+  const applyUplinkCaps = useCallback(() => {
+    const track = roomRef.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+    if (!(track instanceof LocalVideoTrack) || track.isMuted) return;
+    const tier = uplinkTierRef.current;
+    const captureHeight = track.getSourceTrackSettings().height;
+    const sender = track.sender;
+    if (sender) {
+      try {
+        // getParameters/setParameters must run in the same task (transactionId),
+        // so nothing is awaited between them.
+        const params = sender.getParameters();
+        const encodings = params.encodings || [];
+        if (encodings.length > 0) {
+          const states = senderCapStatesRef.current;
+          const plan = planSenderCaps(states.get(sender), encodings, tier, captureHeight || FULL_QUALITY_CAPTURE_HEIGHT);
+          states.set(sender, plan.state);
+          if (plan.needsWrite) {
+            plan.desired.forEach((caps, index) => {
+              const encoding = encodings[index];
+              encoding.scaleResolutionDownBy = caps.scaleResolutionDownBy;
+              encoding.maxBitrate = caps.maxBitrate;
+              encoding.maxFramerate = caps.maxFramerate;
+            });
+            params.encodings = encodings;
+            sender.setParameters(params)
+              .then(() => states.set(sender, { ...plan.state, applied: plan.desired }))
+              .catch(() => {
+                // Usually a concurrent LiveKit update; the next stats sample retries.
+              });
+          }
+        }
+      } catch {
+        // Sender not ready or closed; WebRTC congestion control still limits the uplink.
+      }
+    }
+    // A capture started in Low data mode (180p) cannot be scaled up by the sender;
+    // allow one restart per track to recover full quality.
+    if (needsCaptureUpgrade(tier, captureHeight) && !captureUpgradeAttemptsRef.current.has(track)) {
+      captureUpgradeAttemptsRef.current.add(track);
+      void track.restartTrack({ resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: 30 })
+        .then(() => syncLocalStream())
+        .catch(() => syncLocalStream());
+    }
+  }, [syncLocalStream]);
+
   useEffect(() => {
-    const publication = roomRef.current?.localParticipant.getTrackPublication(Track.Source.Camera);
-    const track = publication?.track;
-    if (!(track instanceof LocalVideoTrack) || !isCameraOn) return;
-    const tier: NetworkTier = manualLowDataMode ? 'poor' : automaticUplinkTier;
-    const resolution = tier === 'critical'
-      ? { width: 320, height: 180, frameRate: 10 }
-      : tier === 'poor'
-        ? { width: 320, height: 180, frameRate: 15 }
-        : tier === 'good'
-          ? { width: 640, height: 360, frameRate: 24 }
-          : { width: 1280, height: 720, frameRate: 30 };
-    void track.restartTrack({ resolution, frameRate: resolution.frameRate }).then(() => syncLocalStream()).catch(() => {
-      // WebRTC/LiveKit congestion control remains active if a camera cannot honor new constraints.
-    });
-  }, [automaticUplinkTier, isCameraOn, manualLowDataMode, syncLocalStream]);
+    applyUplinkCapsRef.current = applyUplinkCaps;
+  }, [applyUplinkCaps]);
+
+  useEffect(() => {
+    uplinkTierRef.current = manualLowDataMode ? 'poor' : automaticUplinkTier;
+    if (isCameraOn) applyUplinkCaps();
+  }, [applyUplinkCaps, automaticUplinkTier, isCameraOn, manualLowDataMode]);
 
   useEffect(() => {
     const rank: Record<NetworkTier, number> = { excellent: 0, good: 1, poor: 2, critical: 3 };
@@ -592,6 +666,8 @@ export function useLiveKitRoom(roomId: string, userId: string, config: LiveKitCo
         });
         uplinkAdaptationRef.current = uplinkDecision;
         if (uplinkDecision.action !== 'none') setAutomaticUplinkTier(uplinkDecision.tier);
+        // Self-heal: re-assert caps if anything rewrote the sender (no-op otherwise).
+        applyUplinkCapsRef.current();
       }
     };
     const timer = window.setInterval(() => void sampleInboundQuality(), 5_000);
