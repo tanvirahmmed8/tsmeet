@@ -51,6 +51,25 @@ Back up first, pin new container versions, validate Compose, deploy to staging, 
 the Milestone 12 test matrix, and only then update production one service at a time.
 Never upgrade LiveKit and Egress without checking their version compatibility.
 
+### Password compatibility and migration
+
+New account and meeting passwords are limited to 72 UTF-8 bytes before bcrypt
+hashing. Their stored hashes carry a `bcrypt72:` prefix; verification rejects
+longer inputs rather than silently accepting a different suffix. Existing
+untagged bcrypt hashes remain valid with their previous comparison behavior,
+including bcrypt's 72-byte truncation. No database rewrite is required during
+deployment, and no legacy hash is silently re-hashed on login or room join.
+
+A bcrypt hash does not reveal whether the original password exceeded 72 bytes.
+Therefore the application cannot safely classify or auto-migrate old hashes.
+Existing account holders need a separately verified password-reset/rotation
+workflow before their hash can be replaced with a tagged one; that workflow is
+not currently implemented. Existing protected rooms likewise keep their old
+password behavior until their host creates a replacement room with a new
+password. Do not bulk-convert stored hashes or treat a legacy bcrypt match as
+proof of the characters beyond byte 72. Plan a separate, identity-verified
+credential rotation before retiring legacy verification.
+
 ## Rollback
 
 Keep `MEDIA_PROVIDER=livekit` as the default. For a controlled small-room rollback,

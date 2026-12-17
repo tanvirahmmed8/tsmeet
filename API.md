@@ -95,7 +95,7 @@ Mounted at `/api/auth`. Public.
 ### `POST /api/auth/register`
 
 Validated with Zod: email is trimmed, lower-cased, max 191 chars; password is
-8–128 chars; name is 1–191 chars.
+at least 8 characters and at most 72 UTF-8 bytes; name is 1–191 chars.
 
 ```json
 { "email": "user@example.com", "password": "secret1234", "name": "User" }
@@ -110,7 +110,8 @@ Validated with Zod: email is trimmed, lower-cased, max 191 chars; password is
 }
 ```
 
-`400` if the payload is invalid **or** the email already exists.
+`400` if the payload is invalid **or** the email already exists. An overlong
+password receives a specific 72-byte error before any hash is written.
 
 ### `POST /api/auth/login`
 
@@ -120,6 +121,8 @@ Validated with Zod: email is trimmed, lower-cased, max 191 chars; password is
 
 `200` returns the same `{ token, user }` shape. `401` on bad credentials — the
 message is identical for unknown email and wrong password, by design.
+Login still accepts the previous input-size bound for legacy bcrypt hashes;
+newly issued hashes reject inputs over 72 UTF-8 bytes.
 
 ### `POST /api/auth/guest`
 
@@ -189,8 +192,10 @@ create, the database row is rolled back so you never get an unusable meeting.
 { "title": "Team sync", "description": "Weekly call", "password": "optional" }
 ```
 
-A non-empty `password` is bcrypt-hashed and enforced later at socket join time,
-not here. `201`:
+A non-empty `password` is trimmed, limited to 72 UTF-8 bytes, bcrypt-hashed,
+and enforced later at socket join time. Invalid types or overlong passwords
+receive `400`. Existing room hashes retain their legacy verification behavior.
+`201`:
 
 ```json
 {
@@ -205,19 +210,38 @@ not here. `201`:
 
 ### `GET /api/rooms/:roomId`
 
-Returns the room row plus the resolved media provider for that room:
+Creator or admitted participant only. Pending/denied users receive `403`;
+missing rooms return `404`. The response contains only safe room fields and the
+resolved media provider; it never contains `password_hash` or waiting-room state:
 
 ```json
-{ "id": "<uuid>", "title": "Team sync", "creator_id": 1, "ended_at": null, "media_provider": "livekit" }
+{ "id": "<uuid>", "title": "Team sync", "description": "Weekly call", "creator_id": 1, "created_at": "2026-06-02T12:00:00.000Z", "ended_at": null, "is_locked": false, "media_provider": "livekit" }
 ```
 
 `media_provider` is `livekit` or `mesh`, decided by
 [`server/services/mediaProvider.ts`](server/services/mediaProvider.ts) from the
 `MEDIA_PROVIDER_MESH_ROOMS` / `MEDIA_PROVIDER_LIVEKIT_ROOMS` allow-lists.
 
+### `GET /api/rooms/:roomId/bootstrap`
+
+Minimal authenticated pre-join lookup. A room-bound guest may call it before
+waiting-room admission; a guest bound to another room receives `403`. The
+frontend uses this response to select the media provider and recognize the
+room creator without exposing room details or the password hash:
+
+```json
+{ "media_provider": "livekit", "ended_at": null, "is_creator": false }
+```
+
+`is_creator` refers only to the current authenticated session. A missing room
+returns `404`. Bootstrap and details responses are never cached by the
+same-origin Next.js proxy.
+
 ### `GET /api/rooms/user/rooms`
 
-Rooms created by the authenticated user, newest first.
+Rooms created by the authenticated user, newest first. Returns the safe room
+fields shown above without `media_provider`; no `password_hash` is selected or
+returned.
 
 ### `POST /api/rooms/:roomId/end`
 

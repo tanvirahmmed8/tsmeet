@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../db';
 import { registerSchema, loginSchema, guestSchema } from '../services/authValidation';
 import { randomUUID } from 'crypto';
+import { hashNewPassword, isBcryptPasswordWithinLimit, verifyStoredPassword } from '../services/passwordPolicy';
 
 const router = Router();
 // Guest rows need a non-null password_hash but must never be sign-in-able.
@@ -23,7 +24,12 @@ const getJwtSecret = () => {
 router.post('/register', async (req: Request, res: Response) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'Invalid registration data' });
+    if (!parsed.success) {
+      if (typeof req.body?.password === 'string' && !isBcryptPasswordWithinLimit(req.body.password)) {
+        return res.status(400).json({ error: 'Password must be at most 72 UTF-8 bytes' });
+      }
+      return res.status(400).json({ error: 'Invalid registration data' });
+    }
     const { email, password, name } = parsed.data;
 
     // Check if user already exists
@@ -33,7 +39,7 @@ router.post('/register', async (req: Request, res: Response) => {
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await hashNewPassword(password);
 
     // Create user
     const result = await pool.query(
@@ -76,7 +82,7 @@ router.post('/login', async (req: Request, res: Response) => {
     const user = result.rows[0];
 
     // Verify password
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+    const isPasswordValid = await verifyStoredPassword(password, user.password_hash);
     if (!isPasswordValid) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }

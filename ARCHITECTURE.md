@@ -348,7 +348,7 @@ guest's participation rows; `security_audit_logs` survives with a null actor.
 |---|---|
 | Session | HttpOnly `tsmeet_session` cookie; Secure and explicit `SameSite` in production |
 | Token storage | JWTs are **not** kept in `localStorage` on the LiveKit path |
-| Passwords | bcrypt for both accounts and room passwords |
+| Passwords | bcrypt for both accounts and room passwords; newly issued hashes are tagged and enforce a 72-byte UTF-8 input limit, while untagged legacy hashes retain their original comparison behavior |
 | SQL | Parameterised queries throughout |
 | Input | Zod validation on auth and calendar payloads; 256 KB body cap |
 | Headers | Helmet |

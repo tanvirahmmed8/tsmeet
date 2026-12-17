@@ -1,6 +1,6 @@
 import mysql, { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import dotenv from 'dotenv';
-import bcrypt from 'bcryptjs';
+import { hashNewPassword } from './services/passwordPolicy';
 
 dotenv.config();
 
@@ -495,7 +495,7 @@ export const initializeDatabase = async () => {
 
       const existing = await pool.query('SELECT id FROM users WHERE email = $1', [demoEmail]);
       if (existing.rows.length === 0) {
-        const passwordHash = await bcrypt.hash(demoPassword, 10);
+        const passwordHash = await hashNewPassword(demoPassword);
         await pool.query(
           'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)',
           [demoEmail, passwordHash, demoName]

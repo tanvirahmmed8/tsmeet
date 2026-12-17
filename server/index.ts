@@ -4,7 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcryptjs';
+import { verifyStoredPassword } from './services/passwordPolicy';
 import path from 'path';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -303,7 +303,8 @@ io.on('connection', (socket) => {
           socket.emit('password-required', { roomId });
           return;
         }
-        const isMatch = await bcrypt.compare(roomPassword, roomRecord.password_hash);
+        const isMatch = typeof roomPassword === 'string'
+          && await verifyStoredPassword(roomPassword, roomRecord.password_hash);
         if (!isMatch) {
           socket.emit('password-incorrect', { roomId });
           return;
