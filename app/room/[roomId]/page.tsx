@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useMeetingMedia, type MeetingMediaProvider } from '@/hooks/useMeetingMedia';
 import { getSessionUser } from '@/lib/browserSession';
+import { fetchRoomBootstrap } from '@/lib/roomBootstrap';
 import { MeetingMediaProvider as MeetingMediaBoundary, MeetingPlayback, MeetingVideo } from '@/components/meeting/meeting-media';
 import { OverlayPortalContext } from '@/components/ui/overlay-portal';
 import { toggleMeetingFullscreen } from '@/lib/meetingFullscreen';
@@ -168,6 +169,7 @@ export default function RoomPage() {
   const [mediaProvider, setMediaProvider] = useState<MeetingMediaProvider>(null);
   const [guestSessionReady, setGuestSessionReady] = useState(false);
   const [guestSessionError, setGuestSessionError] = useState<string | null>(null);
+  const [roomLookupError, setRoomLookupError] = useState<string | null>(null);
   const [guestSessionLoading, setGuestSessionLoading] = useState(false);
 
   const [activeSidebarTab, setActiveSidebarTab] = useState<"chat" | "participants" | "host" | null>(null);
@@ -429,24 +431,29 @@ export default function RoomPage() {
     }
 
     setNeedsName(false);
+    let cancelled = false;
     const loadRoom = async () => {
       try {
-        const res = await fetch(`/api/rooms/${roomId}`, {
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        setMediaProvider(data?.media_provider === 'mesh' ? 'mesh' : 'livekit');
-        if (String(data?.creator_id) === String(userId)) {
-          setIsCreator(true);
+        const data = await fetchRoomBootstrap(roomId);
+        if (cancelled) return;
+        setRoomLookupError(null);
+        setIsCreator(data.is_creator);
+        if (data.ended_at) {
+          setRoomLookupError('This meeting has ended.');
+          return;
         }
-        setCreatorChecked(true);
+        setMediaProvider(data.media_provider);
       } catch (err) {
+        if (cancelled) return;
         console.error('Failed to load room data:', err);
-        setCreatorChecked(true);
+        setRoomLookupError(err instanceof Error ? err.message : 'Unable to load this meeting');
+      } finally {
+        if (!cancelled) setCreatorChecked(true);
       }
     };
 
-    loadRoom();
+    void loadRoom();
+    return () => { cancelled = true; };
   }, [roomId, userId, displayName, guestSessionReady, clientIdentityReady]);
 
   useEffect(() => {
@@ -1700,6 +1707,14 @@ export default function RoomPage() {
         <div className="px-4 pt-3">
           <div className="max-w-6xl mx-auto rounded-2xl border border-red-400/25 bg-red-500/10 p-3">
             <p className="text-sm text-red-200">{webrtcError}</p>
+          </div>
+        </div>
+      )}
+
+      {roomLookupError && !webrtcError && (
+        <div className="px-4 pt-3" role="alert">
+          <div className="mx-auto max-w-6xl rounded-2xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-200">
+            {roomLookupError}
           </div>
         </div>
       )}

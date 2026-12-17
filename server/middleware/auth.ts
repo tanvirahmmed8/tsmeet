@@ -37,7 +37,7 @@ export const authenticateToken = (req: Request, res: Response, next: NextFunctio
       const allowedRoomRead =
         req.baseUrl === '/api/rooms' &&
         req.method === 'GET' &&
-        req.path === `/${guestRoomId}`;
+        (req.path === `/${guestRoomId}` || req.path === `/${guestRoomId}/bootstrap`);
       const allowedMediaRequest = req.baseUrl === '/api/media';
       if (!allowedRoomRead && !allowedMediaRequest) {
         return res.status(403).json({ error: 'Guest access is limited to this meeting' });

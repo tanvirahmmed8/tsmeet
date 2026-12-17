@@ -38,12 +38,14 @@ async function proxyJson(request: NextRequest, url: string, init?: RequestInit) 
 export async function GET(request: NextRequest) {
   const backend = getBackendBaseUrl();
   const auth = request.headers.get('authorization') || '';
+  const cookie = request.headers.get('cookie') || '';
 
   // The backend exposes the room list at /api/rooms/user/rooms.
   return proxyJson(request, `${backend}/api/rooms/user/rooms`, {
     method: 'GET',
     headers: {
       ...(auth ? { Authorization: auth } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
     },
   });
 }
@@ -51,6 +53,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const backend = getBackendBaseUrl();
   const auth = request.headers.get('authorization') || '';
+  const cookie = request.headers.get('cookie') || '';
 
   const body = await request.text();
   return proxyJson(request, `${backend}/api/rooms`, {
@@ -58,6 +61,7 @@ export async function POST(request: NextRequest) {
     headers: {
       'Content-Type': request.headers.get('content-type') || 'application/json',
       ...(auth ? { Authorization: auth } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
     },
     body,
   });
