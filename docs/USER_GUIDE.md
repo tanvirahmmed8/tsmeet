@@ -298,7 +298,7 @@ consent to being recorded. Recording does not start until you confirm.
 meeting sees that recording is active.
 
 **Afterwards.** The recording appears in **Dashboard → Recordings**, where you
-can play it, download it, or delete it. Recordings are private to you: the
+can download or delete it. Recordings are private to you: the
 storage is not publicly readable, and download links are generated per request
 and expire quickly.
 

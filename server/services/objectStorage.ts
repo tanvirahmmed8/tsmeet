@@ -39,9 +39,11 @@ function clientFor(endpointValue: string) {
 export async function createRecordingDownloadUrl(objectKey: string, expiresSeconds = 300) {
   const endpoint = process.env.MINIO_PUBLIC_ENDPOINT || required('MINIO_ENDPOINT');
   const client = clientFor(endpoint);
+  const fileName = (objectKey.split('/').pop() || 'recording.mp4').replace(/[^a-zA-Z0-9._-]/g, '_');
   try {
     return await getSignedUrl(client, new GetObjectCommand({
       Bucket: required('MINIO_BUCKET'), Key: objectKey,
+      ResponseContentDisposition: `attachment; filename="${fileName}"`,
     }), { expiresIn: expiresSeconds });
   } finally {
     client.destroy();

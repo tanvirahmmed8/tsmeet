@@ -77,10 +77,7 @@ export default function RecordingsPage() {
       }
       setError('');
 
-      const token = localStorage.getItem('token');
-      const res = await fetch('/api/recordings', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch('/api/recordings');
 
       if (res.status === 401 || res.status === 403) {
         logoutToLogin('Session expired. Please sign in again.');
@@ -104,43 +101,19 @@ export default function RecordingsPage() {
     }
   };
 
-  const downloadRecording = async (
+  const downloadRecording = (
     recordingId: string,
     kind: 'video' | 'audio',
     segmentIndex?: number
   ) => {
-    try {
-      const token = localStorage.getItem('token');
-      const query = segmentIndex === undefined ? '' : `?segment=${segmentIndex}`;
-      const res = await fetch(`/api/recordings/${recordingId}/${kind}${query}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setError(data?.error || `Failed to download ${kind} recording`);
-        return;
-      }
-
-      const blob = await res.blob();
-      const disposition = res.headers.get('content-disposition') || '';
-      const fileNameMatch = disposition.match(/filename="([^"]+)"/i);
-      const fallbackExtension = kind === 'video' ? 'mp4' : 'webm';
-      const fileName =
-        fileNameMatch?.[1] ||
-        `${recordingId}-${kind}${segmentIndex === undefined ? '' : `-part${segmentIndex + 1}`}.${fallbackExtension}`;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = fileName;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-    } catch (downloadError) {
-      console.error(`Error downloading ${kind} recording:`, downloadError);
-      setError(`Failed to download ${kind} recording`);
-    }
+    const query = segmentIndex === undefined ? '' : `?segment=${segmentIndex}`;
+    // The browser follows the owner's short-lived signed URL. Fetching it from
+    // JavaScript would require cross-origin MinIO CORS and buffer the whole MP4.
+    const anchor = document.createElement('a');
+    anchor.href = `/api/recordings/${recordingId}/${kind}${query}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
   };
 
   const deleteRecording = async (recordingId: string) => {
@@ -149,10 +122,8 @@ export default function RecordingsPage() {
 
     try {
       setDeletingId(recordingId);
-      const token = localStorage.getItem('token');
       const res = await fetch(`/api/recordings/${recordingId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!res.ok) {

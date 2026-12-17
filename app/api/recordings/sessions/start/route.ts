@@ -1,11 +1,10 @@
 import { NextRequest } from 'next/server';
-import { getBackendBaseUrl, proxyResponse } from '../../../_proxy';
+import { getBackendBaseUrl, getProxyAuthHeaders, proxyResponse } from '../../../_proxy';
 
 export async function POST(request: NextRequest) {
-  const auth = request.headers.get('authorization') || '';
   return proxyResponse(`${getBackendBaseUrl()}/api/recordings/sessions/start`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) },
+    headers: { 'Content-Type': 'application/json', ...getProxyAuthHeaders(request) },
     body: await request.text(),
   });
 }

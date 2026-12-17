@@ -456,7 +456,10 @@ Owner only. Returns an empty `segments` array when nothing has completed yet.
 Two delivery paths, depending on where the artifact lives:
 
 - **Object storage** (production): responds `302` to a short-lived presigned MinIO
-  URL. The bucket itself stays private.
+  URL. The same-origin frontend proxy preserves this redirect, so the browser
+  downloads directly from the public storage endpoint without buffering the
+  whole file in Next.js. The bucket itself stays private. The signed response
+  sets `Content-Disposition: attachment`.
 - **Local disk** (development): streams the file with `Content-Disposition:
   attachment`.
 

@@ -18,11 +18,27 @@ export async function GET(
     const response = await fetch(`${backend}/api/recordings/${recordingId}/${kind}${query}`, {
       method: 'GET',
       cache: 'no-store',
+      redirect: 'manual',
       headers: {
         ...(auth ? { Authorization: auth } : {}),
         ...(cookie ? { cookie } : {}),
       },
     });
+
+    // The backend authorizes the owner before issuing a short-lived signed URL.
+    // Let the browser follow it: a containerized frontend cannot necessarily
+    // reach the public storage endpoint and must not buffer the entire MP4.
+    if (response.status === 302) {
+      const location = response.headers.get('location');
+      if (!location) return NextResponse.json({ error: 'Recording download URL is unavailable' }, { status: 502 });
+      const downloadUrl = new URL(location);
+      if (!['http:', 'https:'].includes(downloadUrl.protocol)) {
+        return NextResponse.json({ error: 'Recording download URL is invalid' }, { status: 502 });
+      }
+      const redirect = NextResponse.redirect(downloadUrl, 302);
+      redirect.headers.set('Cache-Control', 'no-store');
+      return redirect;
+    }
 
     // The segments listing is JSON, not a file download.
     const contentType = response.headers.get('content-type') || '';

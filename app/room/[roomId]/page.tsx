@@ -991,18 +991,11 @@ export default function RoomPage() {
     setJoinInitiated(true);
   };
 
-  const getAuthToken = () => {
-    return '';
-  };
-
   const fetchActiveRecordingSession = async () => {
     if (!isHost) return null;
     try {
       const response = await fetch(`/api/recordings/rooms/${roomId}/active`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${getAuthToken()}`,
-        },
       });
 
       if (!response.ok) {
@@ -1028,7 +1021,6 @@ export default function RoomPage() {
     const response = await fetch(path, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${getAuthToken()}`,
         'Content-Type': 'application/json',
       },
       body: body ? JSON.stringify(body) : undefined,

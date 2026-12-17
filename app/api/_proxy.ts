@@ -1,5 +1,14 @@
 import { NextResponse } from 'next/server';
 
+export function getProxyAuthHeaders(request: Request): Record<string, string> {
+  const authorization = request.headers.get('authorization');
+  const cookie = request.headers.get('cookie');
+  return {
+    ...(authorization ? { Authorization: authorization } : {}),
+    ...(cookie ? { Cookie: cookie } : {}),
+  };
+}
+
 export function getBackendBaseUrl() {
   const base =
     process.env.BACKEND_URL ||

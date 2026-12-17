@@ -30,7 +30,7 @@ test('recording start fails with HTTP 507 before Egress when storage is full', a
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    (req as any).userId = 'creator';
+    (req as any).userId = req.header('x-test-user-id') || 'creator';
     next();
   });
   const server = createServer(app);
@@ -63,6 +63,26 @@ test('recording start fails with HTTP 507 before Egress when storage is full', a
     const invalid = await fetch(`http://127.0.0.1:${address.port}/recordings/test-recording/invalid`);
     assert.equal(invalid.status, 404);
     assert.match(invalid.headers.get('content-type') ?? '', /text\/html/);
+
+    // Ownership is checked before issuing signed URLs, listing segments,
+    // deleting artifacts, or invoking Egress for another user's room.
+    const outsiderHeaders = { 'x-test-user-id': 'outsider' };
+    for (const path of [
+      '/recordings/test-recording/video',
+      '/recordings/test-recording/segments',
+      '/recordings/test-recording',
+      '/recordings/rooms/full-storage-room/active',
+    ]) {
+      const method = path === '/recordings/test-recording' ? 'DELETE' : 'GET';
+      const denied = await fetch(`http://127.0.0.1:${address.port}${path}`, { method, headers: outsiderHeaders });
+      assert.equal(denied.status, 403, `${method} ${path}`);
+    }
+    const deniedStart = await fetch(`http://127.0.0.1:${address.port}/recordings/sessions/start`, {
+      method: 'POST',
+      headers: { ...outsiderHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ roomId: 'full-storage-room', consentConfirmed: true }),
+    });
+    assert.equal(deniedStart.status, 403);
   } finally {
     await io.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

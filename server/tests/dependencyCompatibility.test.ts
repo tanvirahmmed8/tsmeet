@@ -87,6 +87,7 @@ test('S3 client keeps self-hosted MinIO signing, deletion and health semantics',
     assert.equal(url.origin, 'https://storage.example.test:9443');
     assert.equal(url.pathname, '/recordings/room/a%20b.mp4');
     assert.equal(url.searchParams.get('X-Amz-Expires'), '120');
+    assert.equal(url.searchParams.get('response-content-disposition'), 'attachment; filename="a_b.mp4"');
     assert.ok(url.searchParams.get('X-Amz-Signature'));
     await removeRecordingObjects([]);
     assert.equal(deletions.length, 0);
